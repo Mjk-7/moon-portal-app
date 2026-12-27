@@ -423,7 +423,11 @@ export const ONBOARDING_TOOLS: Tool[] = [
               description:
                 "With a joining date inside the trial: monthly pay runs from the joining date, and what it pays for the trial's working days from that date on is taken off the trial pay, so no day is paid twice and the total is the same as a trial paid in full with monthly pay starting the day after it. The offer letter explains it. Without it the trial is paid in full as well as the monthly pay.",
             },
-            noticeDays: { type: 'number', description: 'Default 15.' },
+            noticeDays: {
+              type: 'number',
+              description:
+                'Most notice the company can ask the hire to work, paid pro rata. Default and maximum 15.',
+            },
             note: {
               type: 'string',
               description: 'An extra paragraph for the offer letter.',
