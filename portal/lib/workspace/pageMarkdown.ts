@@ -1,5 +1,7 @@
 import type { JsonObject } from '@/models/shared/base';
 
+import { findUrls, hrefFor, URL_IN_TEXT } from './linkify';
+
 /*
  * Pages are Tiptap documents; assistants read and write them as Markdown.
  * This covers what the page editor can show: headings, paragraphs, bulleted,
@@ -26,33 +28,62 @@ type Node = {
 
 /* --------------------------------- Inline --------------------------------- */
 
-const INLINE: { re: RegExp; mark: (m: RegExpExecArray) => Mark; raw?: true }[] =
-  [
-    { re: /`([^`]+)`/, mark: () => ({ type: 'code' }), raw: true },
-    {
-      re: /\[([^\]]+)\]\(([^)\s]+)\)/,
-      mark: (m) => ({ type: 'link', attrs: { href: m[2] } }),
-    },
-    { re: /\*\*(.+?)\*\*/, mark: () => ({ type: 'bold' }) },
-    { re: /__(.+?)__/, mark: () => ({ type: 'bold' }) },
-    { re: /~~(.+?)~~/, mark: () => ({ type: 'strike' }) },
-    { re: /==(.+?)==/, mark: () => ({ type: 'highlight' }) },
-    { re: /\*([^*\s][^*]*?)\*/, mark: () => ({ type: 'italic' }) },
-    {
-      re: /(?<![\w])_([^_\s][^_]*?)_(?![\w])/,
-      mark: () => ({ type: 'italic' }),
-    },
-  ];
+type InlineRule = {
+  re: RegExp;
+  mark: (m: RegExpExecArray) => Mark;
+  raw?: true;
+  /** Finds the match itself, where a pattern alone can't. */
+  find?: (text: string) => RegExpExecArray | null;
+};
+
+/** The first web address written as plain text, shaped like a match. */
+const bareUrl = (text: string): RegExpExecArray | null => {
+  const url = findUrls(text)[0];
+  if (!url) return null;
+  return Object.assign([url.text, url.text], {
+    index: url.start,
+    input: text,
+  }) as unknown as RegExpExecArray;
+};
+
+const INLINE: InlineRule[] = [
+  { re: /`([^`]+)`/, mark: () => ({ type: 'code' }), raw: true },
+  {
+    re: /\[([^\]]+)\]\(([^)\s]+)\)/,
+    mark: (m) => ({ type: 'link', attrs: { href: m[2] } }),
+  },
+  // <https://…> and plain https://… or www.… text are links too.
+  {
+    re: /<((?:https?:\/\/|www\.)[^\s<>]+)>/i,
+    mark: (m) => ({ type: 'link', attrs: { href: hrefFor(m[1]) } }),
+    raw: true,
+  },
+  {
+    re: URL_IN_TEXT,
+    find: bareUrl,
+    mark: (m) => ({ type: 'link', attrs: { href: hrefFor(m[1]) } }),
+    raw: true,
+  },
+  { re: /\*\*(.+?)\*\*/, mark: () => ({ type: 'bold' }) },
+  { re: /__(.+?)__/, mark: () => ({ type: 'bold' }) },
+  { re: /~~(.+?)~~/, mark: () => ({ type: 'strike' }) },
+  { re: /==(.+?)==/, mark: () => ({ type: 'highlight' }) },
+  { re: /\*([^*\s][^*]*?)\*/, mark: () => ({ type: 'italic' }) },
+  {
+    re: /(?<![\w])_([^_\s][^_]*?)_(?![\w])/,
+    mark: () => ({ type: 'italic' }),
+  },
+];
 
 function inline(text: string, marks: Mark[] = []): Node[] {
   if (!text) return [];
   let best: {
     at: number;
     m: RegExpExecArray;
-    rule: (typeof INLINE)[0];
+    rule: InlineRule;
   } | null = null;
   for (const rule of INLINE) {
-    const m = rule.re.exec(text);
+    const m = rule.find ? rule.find(text) : rule.re.exec(text);
     if (m && (!best || m.index < best.at)) best = { at: m.index, m, rule };
   }
   const plain = (t: string): Node[] =>

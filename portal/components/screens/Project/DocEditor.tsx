@@ -44,6 +44,7 @@ import {
   TrailingLine,
 } from './editor/blocks';
 import { normaliseUrl } from './editor/embeds';
+import { linkifyDoc, LinkifyText } from './editor/linkify';
 import {
   isMarkdownPaste,
   markdownContent,
@@ -992,13 +993,15 @@ export const DocEditor = ({
       TaskList,
       TaskItem.configure({ nested: true }),
       Link.configure({
-        openOnClick: !editable,
+        // LinkifyText opens links on click, reading or writing.
+        openOnClick: false,
         autolink: true,
         protocols: ['http', 'https', 'mailto'],
         HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank' },
       }),
       Image.configure({ HTMLAttributes: { class: 'doc-image' } }),
       MarkdownShortcuts,
+      LinkifyText,
       Table.configure({ resizable: false }),
       TableRow,
       TableHeader,
@@ -1089,6 +1092,9 @@ export const DocEditor = ({
       // Let the editor tidy the loaded page (such as the empty last line)
       // before it counts as the saved version.
       if (editor.isEditable) editor.view.dispatch(editor.state.tr);
+      // Bare web addresses saved as plain text open as links.
+      const linked = linkifyDoc(editor.state);
+      if (linked) editor.view.dispatch(linked);
       lastDoc.current = JSON.stringify(editor.getJSON());
     },
     onUpdate: ({ editor }) => {

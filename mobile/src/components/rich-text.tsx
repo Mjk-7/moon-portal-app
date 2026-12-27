@@ -7,7 +7,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { portalUrl } from '@/lib/api';
-import { openLink } from '@/lib/links';
+import { openLink, splitLinks } from '@/lib/links';
 import type { TiptapNode } from '@/lib/types';
 
 /*
@@ -57,6 +57,25 @@ function Inline({ nodes }: { nodes?: TiptapNode[] }) {
             href = typeof mark.attrs?.href === 'string' ? mark.attrs.href : null;
             style.textDecorationLine = 'underline';
           }
+        }
+        const link = { ...style, textDecorationLine: 'underline' as const };
+        // Web addresses saved as plain text are links too, outside code.
+        if (!href && !n.marks?.some((m) => m.type === 'code')) {
+          const parts = splitLinks(n.text ?? '');
+          if (parts.some((p) => p.href))
+            return (
+              <Text key={i} style={style}>
+                {parts.map((p, j) =>
+                  p.href ? (
+                    <Text key={j} style={link} onPress={() => void openLink(p.href)}>
+                      {p.text}
+                    </Text>
+                  ) : (
+                    p.text
+                  ),
+                )}
+              </Text>
+            );
         }
         return (
           <Text key={i} style={style} onPress={href ? () => void openLink(href) : undefined}>
