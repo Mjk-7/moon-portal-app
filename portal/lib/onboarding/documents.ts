@@ -9,6 +9,9 @@
  */
 import { ONBOARDING_DOC_KIND } from '@/models/onboarding';
 
+/** The most notice a company can ask a hire to work (Work Agreement 12.4). */
+export const MAX_NOTICE_DAYS = 15;
+
 export const DOC_PLACEHOLDERS: Array<{ key: string; label: string }> = [
   { key: 'companyName', label: 'Company name' },
   { key: 'hireName', label: 'Their full legal name' },
@@ -37,7 +40,10 @@ export const DOC_PLACEHOLDERS: Array<{ key: string; label: string }> = [
   { key: 'offerType', label: 'Intern or Full-time, in the offer' },
   { key: 'offerPay', label: 'Monthly pay in the offer' },
   { key: 'joiningDate', label: 'Joining date in the offer' },
-  { key: 'noticeDays', label: 'Notice period in days' },
+  {
+    key: 'noticeDays',
+    label: 'Most notice the company can ask for, in days (15 at most)',
+  },
   { key: 'offerNote', label: 'Extra note in the offer' },
   {
     key: 'trialSettlement',
@@ -176,7 +182,7 @@ Your trial is complete, and we are glad to offer you the role of **{{offerRole}}
 - **Type:** {{offerType}}
 - **Joining date:** {{joiningDate}}
 - **Monthly pay:** {{offerPay}}
-- **Notice period:** {{noticeDays}} days, on either side, as the Work Agreement sets out
+- **Notice period:** not mandatory. Only if the Company requires it, up to {{noticeDays}} days (never more than 15), paid pro rata for the days worked. If the Company ends the engagement on a day, it ends that day with no notice pay. This is a strict policy and is not negotiable, as the Work Agreement sets out
 - **Reporting to:** {{contactName}} ({{contactRole}})
 - **Where:** {{location}}
 
@@ -223,7 +229,7 @@ The Company and the Team Member are each a "Party" and together the "Parties".
 
 - **"Confidential Information"** has the meaning given in the Non-Disclosure Agreement.
 - **"Non-Disclosure Agreement"** means the Non-Disclosure Agreement signed by the Team Member before the trial.
-- **"Notice Period"** means {{noticeDays}} days.
+- **"Notice Period"** means the period of notice, if any, that the Company requires the Team Member to work under clause 12.4, of not more than {{noticeDays}} days and never more than fifteen (15) days.
 - **"Offer Letter"** means the Company's offer letter to the Team Member that accompanies this Agreement.
 - **"Policies"** means the Company's policies, rules, courses and guidance published in the Portal or otherwise notified to the Team Member, as amended from time to time.
 - **"Portal"** means the Company's work portal and the tools connected to it.
@@ -285,7 +291,7 @@ The Company and the Team Member are each a "Party" and together the "Parties".
 
 6.6 Expenses are reimbursed only where the Company approved them in writing beforehand and the Team Member provides valid bills.
 
-6.7 The Company may set off and deduct from any sum due to the Team Member any amount the Team Member owes the Company, including an overpayment, the value of Company property that is not returned, and any amount recoverable under clause 12.5.
+6.7 The Company may set off and deduct from any sum due to the Team Member any amount the Team Member owes the Company, including an overpayment, the value of Company property that is not returned, and any Remuneration paid for days not worked.
 
 ## 7. Tools, accounts and artificial intelligence
 
@@ -336,17 +342,23 @@ The Company and the Team Member are each a "Party" and together the "Parties".
 
 12.1 **Term.** This Agreement begins on the Effective Date and continues until it is terminated in accordance with this clause.
 
-12.2 **Resignation by the Team Member.** The Team Member may end the engagement at any time, for any reason, by giving the Company not less than the Notice Period's prior written notice, by email to the person they report to or through the Portal. Serving the Notice Period is mandatory, except as clause 12.3 provides.
+12.2 **Notice period: a strict policy.** The notice period terms in this clause 12 are a strict Company policy. **They are not negotiable**, they apply in the same way to every Team Member, and no discussion, message, practice or past case changes them. They can be changed only as clause 15.2 provides.
 
-12.3 **Misconduct towards the Team Member.** The Team Member is not required to serve the Notice Period where extenuating circumstances of misconduct by the Company, or by a person acting on its behalf, towards the Team Member have arisen, including harassment, discrimination, an instruction to act unlawfully, or a sustained failure to pay undisputed Remuneration that is due. In that case the Team Member may end the engagement with immediate effect by written notice that records those circumstances.
+12.3 **Notice is not mandatory.** Neither Party is required to give or serve a notice period, unless the Company, because of its work or the situation, requires the Team Member to work one under clause 12.4.
 
-12.4 **Termination by the Company.** The Company may end the engagement at any time, with or without assigning a reason, including for budgetary reasons, by giving the Team Member the Notice Period's written notice or, at the Company's sole option, Remuneration in lieu of all or any part of it. The Company may require the Team Member not to work, or to work on handover only, during any period of notice.
+12.4 **Notice the Company requires.** When the engagement is ending, whether the Team Member resigns or the Company ends it, the Company may, by written notice, require the Team Member to work for a further period of not more than the Notice Period, and in no case more than fifteen (15) days, to finish or hand over their work. **The maximum notice period is fifteen (15) days.** The Company shall pay the Team Member for that period, calculated pro rata from the Remuneration for the number of days it actually lasts (the monthly Remuneration divided by the number of days in that month, for each day of the period).
 
-12.5 **Notice not served.** If the Team Member leaves without serving the whole Notice Period, other than under clause 12.3 or where the Company has waived it in writing, the Team Member shall pay the Company an amount equal to the Remuneration for the part not served. The Parties agree that this is a genuine pre-estimate of the Company's loss and not a penalty. The Company may deduct it from any sum due to the Team Member, and may withhold any experience or relieving letter until the handover and the return of Company property are complete.
+12.5 **Resignation by the Team Member.** The Team Member may end the engagement at any time, for any reason, by written notice by email to the person they report to or through the Portal. The engagement ends on the date the Team Member gives in that notice or, where the Company requires a period of notice under clause 12.4, on the last day of that period.
 
-12.6 **Early release.** Where the Team Member has given notice, the Company may release them on any earlier date, in which case Remuneration is payable only up to the last day worked.
+12.6 **Misconduct towards the Team Member.** The Team Member is not required to work any period of notice where extenuating circumstances of misconduct by the Company, or by a person acting on its behalf, towards the Team Member have arisen, including harassment, discrimination, an instruction to act unlawfully, or a sustained failure to pay undisputed Remuneration that is due. In that case the Team Member may end the engagement with immediate effect by written notice that records those circumstances.
 
-12.7 **Termination for cause.** The Company may end the engagement with immediate effect, without notice or Remuneration in lieu, if the Team Member:
+12.7 **Exit by the Company.** The Company may end the engagement at any time, with or without assigning a reason, including for budgetary reasons. Where the Company decides to end the engagement on a given day, the engagement ends on that day and that is the end of it: **no notice is given, and no Remuneration is payable for any notice period or in lieu of one, whether or not the Team Member works after that day.** Remuneration is payable only up to and including that last day. The only exception is where the Company instead requires a period of notice under clause 12.4, which it pays as that clause sets out.
+
+12.8 **Required notice not worked.** If the Company has required a period of notice under clause 12.4 and the Team Member does not work it, other than under clause 12.6, no Remuneration is payable for the days not worked, and the Company may withhold any experience or relieving letter until the handover and the return of Company property are complete.
+
+12.9 **Early release.** During a period of notice required under clause 12.4, the Company may release the Team Member on any earlier date, in which case Remuneration is payable only up to the last day worked.
+
+12.10 **Termination for cause.** The Company may end the engagement with immediate effect, without notice or Remuneration in lieu, if the Team Member:
 
 - (a) commits serious misconduct, or any act of dishonesty, fraud or harassment;
 - (b) breaches clause 5, 7, 8, 9, 10 or 11, or the Non-Disclosure Agreement;
@@ -356,11 +368,11 @@ The Company and the Team Member are each a "Party" and together the "Parties".
 - (f) abandons the engagement under clause 4.3;
 - (g) acts in a way that brings, or is likely to bring, the Company into disrepute, or is charged with an offence involving dishonesty or moral turpitude.
 
-12.8 **On termination.** When the engagement ends, for whatever reason, the Team Member shall at once stop using the Company's systems, hand over their work and its status, and return or, at the Company's direction, delete all Company property and Confidential Information. The Team Member's access closes on the last day. The final settlement is paid in the Company's usual pay cycle after the handover is complete.
+12.11 **On termination.** When the engagement ends, for whatever reason, the Team Member shall at once stop using the Company's systems, hand over their work and its status, and return or, at the Company's direction, delete all Company property and Confidential Information. The Team Member's access closes on the last day. The final settlement is paid in the Company's usual pay cycle after the handover is complete.
 
-12.9 **No further claim.** Save for Remuneration earned up to the last day and any Remuneration in lieu under clause 12.4, the Team Member shall have no claim against the Company arising from the ending of the engagement.
+12.12 **No further claim.** Save for Remuneration earned up to the last day, including any period of notice worked and paid under clause 12.4, the Team Member shall have no claim against the Company arising from the ending of the engagement.
 
-12.10 **Survival.** Clauses 6.7, 8, 9, 10, 11, 12.5, 12.8, 12.9, 13, 14 and 16, and any provision that by its nature is meant to survive, continue after this Agreement ends.
+12.13 **Survival.** Clauses 6.7, 8, 9, 10, 11, 12.8, 12.11, 12.12, 13, 14 and 16, and any provision that by its nature is meant to survive, continue after this Agreement ends.
 
 ## 13. Representations and warranties
 
@@ -377,7 +389,7 @@ The Company and the Team Member are each a "Party" and together the "Parties".
 
 14.2 The Team Member acknowledges that damages may not be an adequate remedy for a breach of clause 8, 9, 10 or 11, and that the Company shall be entitled to injunctive and other equitable relief, without prejudice to any other remedy.
 
-14.3 To the fullest extent the law permits, the Company's total liability to the Team Member under or in connection with this Agreement shall not exceed the Remuneration payable for the Notice Period.
+14.3 To the fullest extent the law permits, the Company's total liability to the Team Member under or in connection with this Agreement shall not exceed the Remuneration for fifteen (15) days.
 
 ## 15. Policies and changes
 

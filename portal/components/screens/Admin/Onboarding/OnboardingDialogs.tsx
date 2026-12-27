@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
 import { DocProse } from '@/components/shared/DocProse';
-import { fillDocument } from '@/lib/onboarding/documents';
+import { fillDocument, MAX_NOTICE_DAYS } from '@/lib/onboarding/documents';
 import {
   addDays,
   confirmedTrialPay,
@@ -756,7 +756,7 @@ export const DecideDialog = ({
   const [pay, setPay] = useState('');
   const [currency, setCurrency] = useState('INR');
   const [joiningDate, setJoiningDate] = useState(() => addDays(todayIst(), 1));
-  const [noticeDays, setNoticeDays] = useState('15');
+  const [noticeDays, setNoticeDays] = useState(String(MAX_NOTICE_DAYS));
   /**
    * With a joining date inside the trial: pay the trial's days from that
    * date on in the monthly pay, not as trial pay (a clean pay cycle).
@@ -796,7 +796,7 @@ export const DecideDialog = ({
     monthlyPay: Number(pay) || 0,
     currency,
     joiningDate,
-    noticeDays: Number(noticeDays) || 0,
+    noticeDays: Math.min(MAX_NOTICE_DAYS, Number(noticeDays) || 0),
     note: offerNote,
     trialDaysInPay:
       trialDaysInPay && joinsInsideTrial(joiningDate, hire.trialEndsOn),
@@ -996,7 +996,7 @@ export const DecideDialog = ({
                     onChange={(e) => pickJoiningDate(e.target.value)}
                   />
                 </Field>
-                <Field label="Notice (days)">
+                <Field label={`Notice if asked (max ${MAX_NOTICE_DAYS} days)`}>
                   <TextInput
                     inputMode="numeric"
                     value={noticeDays}

@@ -7,6 +7,7 @@ import { introCourseLinks } from '@/lib/courses/server';
 import { moveApplication } from '@/lib/hiring/server';
 import { db } from '@/lib/mongodb/db-client';
 import { ensureNotificationsReset } from '@/lib/notifications/server';
+import { MAX_NOTICE_DAYS } from '@/lib/onboarding/documents';
 import {
   DEFAULT_MEMBER_ROLE_KEY,
   isAllowedInCompany,
@@ -556,9 +557,10 @@ export function parseOffer(
     trialDaysInPay:
       raw.trialDaysInPay === true && joinsInsideTrial(joiningDate, trialEndsOn),
     noticeDays:
-      Number.isFinite(notice) && notice >= 0 && notice <= 180
-        ? Math.round(notice)
-        : 15,
+      // Notice is never more than 15 days (Work Agreement clause 12.4).
+      Number.isFinite(notice) && notice >= 0
+        ? Math.min(MAX_NOTICE_DAYS, Math.round(notice))
+        : MAX_NOTICE_DAYS,
     note: text(raw.note, 1000) || null,
   };
 }
