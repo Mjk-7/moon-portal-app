@@ -4,6 +4,7 @@ import {
   notifyNewAssignees,
 } from '@/lib/daywork/assign';
 import {
+  botMayReopen,
   CLOSED_STATUSES,
   isLocked,
   isMine,
@@ -311,16 +312,24 @@ export const statusChange = (
         ? (task.closedAt ?? null)
         : new Date().toISOString()
       : null,
+    // Only Claude's task tools use this: a task they close is bot-closed,
+    // so a bot may open it again within a day (botMayReopen).
+    closedBy: CLOSED_STATUSES.includes(status)
+      ? task?.status === status
+        ? (task.closedBy ?? null)
+        : 'claude'
+      : null,
   };
 };
 
 /**
  * Stops a bot (Claude's task tools) changing the status of a closed task:
- * only the person opens it again, in the app.
+ * the person closed it, or a bot did over a day ago. Only the person opens
+ * it again, in the app.
  */
-export function assertOpenForBots(task: Task, status?: unknown) {
+export async function assertOpenForBots(task: Task, status?: unknown) {
   if (status === undefined || status === task.status) return;
-  if (isLocked(task))
+  if (isLocked(task) && !(await botMayReopen(task, 'claude')))
     throw new ToolError(
       `"${task.title}" is ${lockedWord(task)}, and only the person can open it again, from the app. Do not change it; log any further work with log_work, which puts it on a new task that follows this one.`,
     );
@@ -1013,7 +1022,7 @@ export const WORKSPACE_TOOLS: Tool[] = [
       if (args?.status !== undefined) {
         if (!TASK_STATUSES.includes(args.status))
           throw new ToolError('Unknown status.');
-        assertOpenForBots(task, args.status);
+        await assertOpenForBots(task, args.status);
         Object.assign(data, statusChange(task, args.status, user.id));
       }
       if (args?.assignees !== undefined)

@@ -279,6 +279,11 @@ export type Task = Loose<
      */
     closedAt?: Nullable<string>;
     /**
+     * Who closed it: `person`, or the bot that did (`claude`, `meet`, ...).
+     * A bot may open again only a task a bot closed, within a day.
+     */
+    closedBy?: Nullable<string>;
+    /**
      * Who finished it; their work moves its goal. Older tasks have none,
      * and their assignees count instead.
      */

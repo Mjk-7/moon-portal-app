@@ -116,6 +116,12 @@ export async function PATCH(request: Request, { params }: Params) {
         ? (task.closedAt ?? null)
         : nowIso()
       : null;
+    // Closed by a person here: no bot can open it again.
+    data.closedBy = CLOSED_STATUSES.includes(data.status as string)
+      ? data.status === task.status
+        ? (task.closedBy ?? null)
+        : 'person'
+      : null;
   }
   if ('assigneeIds' in data) data.assigneeIds = asStringArray(data.assigneeIds);
   // A PERSONAL task stays its owner's alone.
