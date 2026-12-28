@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import { dueWords, longDay, payDayWords } from '@/lib/payments/schedule';
@@ -78,19 +78,23 @@ export const AdminPayments = ({
   const [setupUserId, setSetupUserId] = useState<string | null>(null);
   const [markPaid, setMarkPaid] = useState<MarkPaidTarget | null>(null);
 
+  // Only the latest request counts: a slower answer for the company that was
+  // open before must not replace this company's payments.
+  const loadSeq = useRef(0);
   const load = useCallback(async () => {
     if (!companyId) return;
+    const seq = ++loadSeq.current;
     setLoading(true);
     try {
       const res = await PortalSdk.getData(
         `/api/payments?companyId=${companyId}`,
         null,
       );
-      setData(res?.data ?? null);
+      if (seq === loadSeq.current) setData(res?.data ?? null);
     } catch (err) {
-      toast.error(errorText(err));
+      if (seq === loadSeq.current) toast.error(errorText(err));
     } finally {
-      setLoading(false);
+      if (seq === loadSeq.current) setLoading(false);
     }
   }, [companyId]);
 
@@ -628,6 +632,7 @@ const PeopleList = ({
             <PersonRow
               key={p.userId}
               person={p}
+              companyId={data.companyId}
               canEdit={canEdit}
               onOpen={() => onOpen(p.userId)}
             />
@@ -640,10 +645,13 @@ const PeopleList = ({
 
 const PersonRow = ({
   person: p,
+  companyId,
   canEdit,
   onOpen,
 }: {
   person: PersonPayView;
+  /** The company whose Payments this is. */
+  companyId: string;
   canEdit: boolean;
   onOpen: () => void;
 }) => {
@@ -665,6 +673,18 @@ const PersonRow = ({
             <span className="text-[11px] font-normal text-neutral-500">
               Owner
             </span>
+          )}
+          {!p.member ? (
+            <span className="text-[11px] font-normal text-amber-400/90 auto-light:text-amber-700">
+              Hired here · not a member
+            </span>
+          ) : (
+            p.hiring &&
+            p.hiring.companyId !== companyId && (
+              <span className="text-[11px] font-normal text-neutral-500">
+                Hired through {p.hiring.companyName}
+              </span>
+            )
           )}
         </p>
         <p className="truncate text-xs text-neutral-500">

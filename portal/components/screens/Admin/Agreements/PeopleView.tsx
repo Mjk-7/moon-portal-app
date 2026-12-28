@@ -122,6 +122,7 @@ export const PeopleView = ({
                     </p>
                     <p className="truncate text-xs text-neutral-500">
                       {p.title ?? p.email}
+                      {!p.member && ' · hired here, not a member'}
                     </p>
                   </div>
                   <span className="text-right text-[11px] leading-tight text-neutral-500">

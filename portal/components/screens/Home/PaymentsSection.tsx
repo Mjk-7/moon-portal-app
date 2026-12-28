@@ -14,7 +14,6 @@ import { shortDay, todayIst } from '@/lib/payments/schedule';
 import { formatAmount, type MyPayView } from '@/lib/payments/types';
 import { cn } from '@/lib/utils';
 import { APP_ROUTES } from '@/utils/constants/appInfo';
-import { useWorkspace } from '@/utils/hooks/useWorkspace';
 import { PortalSdk } from '@/utils/services/PortalSdk';
 
 import { Icon, Spin } from '../Admin/shared/AdminUI';
@@ -216,18 +215,23 @@ const UpiBar = ({
 export const PaymentsSection = ({
   claiming,
   onClaiming,
+  onCanClaim,
 }: {
   /** Whether the reimbursement claim is open (the shortcut opens it too). */
   claiming: boolean;
   onClaiming: (open: boolean) => void;
+  /** Told once it is known whether they have a company to claim from. */
+  onCanClaim?: (can: boolean) => void;
 }) => {
-  const { workCompanies, loading } = useWorkspace();
   const [data, setData] = useState<MyPayView | null>(null);
   const [failed, setFailed] = useState(false);
 
   const load = useCallback(() => {
     PortalSdk.getData('/api/me/pay', null)
-      .then((res) => setData(res?.data ?? null))
+      .then((res) => {
+        setData(res?.data ?? null);
+        setFailed(false);
+      })
       .catch(() => setFailed(true));
   }, []);
 
@@ -235,18 +239,31 @@ export const PaymentsSection = ({
     load();
   }, [load]);
 
-  // Pay and claims are a company's: nothing to show with none.
-  if (!loading && !workCompanies.length) return null;
+  // The companies they work in and the one they were hired through, of
+  // which they need not be a member.
+  const companies = data?.companies;
+  const canClaim = !!companies?.length;
+  useEffect(() => {
+    if (companies) onCanClaim?.(canClaim);
+  }, [companies, canClaim, onCanClaim]);
 
-  // The claim opens from the shortcut too, whatever became of the box.
-  const dialog = claiming && workCompanies.length > 0 && (
+  // The shortcut asked for the claim but their companies never loaded.
+  useEffect(() => {
+    if (!claiming || !failed) return;
+    toast.error('Could not open the claim. Try again.');
+    onClaiming(false);
+    load();
+  }, [claiming, failed, onClaiming, load]);
+
+  // Pay and claims are a company's: nothing to show with none.
+  if (companies && !canClaim) return null;
+
+  // The claim opens from the shortcut too.
+  const dialog = claiming && companies && canClaim && (
     <ClaimDialog
       light
       only="REIMBURSEMENT"
-      companies={workCompanies.map(({ company }) => ({
-        companyId: company.id,
-        companyName: company.name,
-      }))}
+      companies={companies}
       today={data?.today ?? todayIst()}
       onClose={() => onClaiming(false)}
       onDone={(next) => {

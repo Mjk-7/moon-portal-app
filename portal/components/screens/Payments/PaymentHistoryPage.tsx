@@ -23,7 +23,6 @@ import {
 } from '@/lib/payments/types';
 import { cn } from '@/lib/utils';
 import { APP_ROUTES } from '@/utils/constants/appInfo';
-import { useWorkspace } from '@/utils/hooks/useWorkspace';
 import { PortalSdk } from '@/utils/services/PortalSdk';
 
 import { billUrl, ClaimStatusPill } from '../Admin/Payments/ClaimsList';
@@ -303,7 +302,6 @@ const ClaimRow = ({
 );
 
 export const PaymentHistoryPage = () => {
-  const { workCompanies } = useWorkspace();
   const [data, setData] = useState<MyPayHistoryView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [company, setCompany] = useState('all');
@@ -379,10 +377,8 @@ export const PaymentHistoryPage = () => {
   const waiting = (data?.claims ?? []).filter(
     (c) => c.status === 'PENDING',
   ).length;
-  const claimCompanies = workCompanies.map(({ company: c }) => ({
-    companyId: c.id,
-    companyName: c.name,
-  }));
+  // Where they work, and the company they were hired through.
+  const claimCompanies = data?.companies ?? [];
 
   return (
     <div className="auto-theme min-h-dvh bg-neutral-950 pb-28 text-neutral-100 auto-light:bg-neutral-50 auto-light:text-neutral-900 md:pb-12 md:pl-16">

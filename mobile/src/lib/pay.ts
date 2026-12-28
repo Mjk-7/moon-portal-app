@@ -38,8 +38,11 @@ export type MyClaim = {
 /** The person's own pay (GET /api/me/pay), as far as the app shows it. */
 export type MyPay = {
   today: string;
-  /** The companies they work in, to claim from. */
-  companies: { companyId: string; companyName: string }[];
+  /**
+   * The companies to claim from: where they work, and the one they were
+   * hired through (`hiring`), of which they need not be a member.
+   */
+  companies: { companyId: string; companyName: string; hiring?: boolean }[];
   claims: MyClaim[];
   /** Their saved bank details; a claim is paid to the UPI ID. */
   bank: { upi: string | null } | null;

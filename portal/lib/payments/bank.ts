@@ -7,8 +7,9 @@ import { BANK_FIELDS, type BankDetails, type BankView } from './types';
  * Bank details: PAN, bank account and UPI, kept once per person (PayBank,
  * by user id) and used by every company that pays them. Asked on the
  * onboarding details form, changed by the person in My pay, and seen only
- * by them and those with payments:read in a company they belong to. The log
- * says when they changed, never the old numbers.
+ * by them and those with payments:read in a company they belong to or were
+ * hired through (./hiring). The log says when they changed, never the old
+ * numbers.
  */
 
 const PAN = /^[A-Z]{5}[0-9]{4}[A-Z]$/;

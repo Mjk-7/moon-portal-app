@@ -1,6 +1,7 @@
 import { strToU8, zipSync } from 'fflate';
 
 import { db } from '@/lib/mongodb/db-client';
+import { hiredThrough, hiringCompanyOf } from '@/lib/payments/hiring';
 import { personSlips } from '@/lib/payments/me';
 import { isAllowedInCompany } from '@/lib/permissions/company';
 import type { SessionUser } from '@/lib/permissions/server';
@@ -247,6 +248,38 @@ export async function searchVault(
 
 /* --------------------------------- people --------------------------------- */
 
+/** Someone hired through the company who isn't a member of it. */
+const hiredOnly = (userId: string, companyId: string) =>
+  ({
+    userId,
+    companyId,
+    roleKeys: [],
+    status: MEMBER_STATUS.ACTIVE,
+    hiredOnly: true,
+  }) as unknown as CompanyMember;
+
+/**
+ * The people a company keeps documents for: its active members, and those
+ * hired through it who aren't members of it (lib/payments/hiring), whose
+ * agreements and payslips stay with it.
+ */
+async function documentPeople(companyId: string): Promise<CompanyMember[]> {
+  const [members, hired]: [CompanyMember[], Map<string, unknown>] =
+    await Promise.all([
+      db.companyMember.findMany({
+        where: { companyId, status: MEMBER_STATUS.ACTIVE },
+      }),
+      hiredThrough(companyId),
+    ]);
+  const inIt = new Set(members.map((m) => m.userId));
+  return [
+    ...members,
+    ...Array.from(hired.keys())
+      .filter((userId) => !inIt.has(userId))
+      .map((userId) => hiredOnly(userId, companyId)),
+  ];
+}
+
 /** The company's people, each with how many documents they have. */
 export async function vaultPeople(
   actor: SessionUser,
@@ -257,9 +290,7 @@ export async function vaultPeople(
   const confidential = await seesConfidential(actor, companyId);
   const [rows, members]: [RowWithBody[], CompanyMember[]] = await Promise.all([
     allRows(companyId, origin, confidential),
-    db.companyMember.findMany({
-      where: { companyId, status: MEMBER_STATUS.ACTIVE },
-    }),
+    documentPeople(companyId),
   ]);
   const users = members.length
     ? await db.user.findMany({
@@ -293,6 +324,8 @@ export async function vaultPeople(
         avatar: (u.avatar as string) ?? null,
         title: (m.title as string) || (u.positionTitle as string) || null,
         roleKeys: m.roleKeys ?? [],
+        /** False for someone hired through the company, not a member of it. */
+        member: !(m as { hiredOnly?: boolean }).hiredOnly,
         signed: mine.filter((r) => r.status === AGREEMENT_STATUS.COMPLETED)
           .length,
         // Out for signing and still waiting on them, not on someone else.
@@ -337,9 +370,12 @@ export async function personFile(
       linkedEmails: true,
     },
   });
-  const member: CompanyMember | null = await db.companyMember.findFirst({
-    where: { companyId, userId },
-  });
+  // A member, now or before, or someone hired through the company.
+  const member: CompanyMember | null =
+    (await db.companyMember.findFirst({ where: { companyId, userId } })) ??
+    ((await hiringCompanyOf(userId))?.companyId === companyId
+      ? hiredOnly(userId, companyId)
+      : null);
   if (!user || !member)
     throw new AgreementError(404, 'That person isn’t in this company.');
   const emails = [user.email, ...(user.linkedEmails ?? [])]
@@ -464,6 +500,7 @@ export async function requiredChecklist(
   ] = await Promise.all([
     getSettings(companyId),
     allRows(companyId, origin, true),
+    // Members only: what a role must sign is set by their role in it.
     db.companyMember.findMany({
       where: { companyId, status: MEMBER_STATUS.ACTIVE },
     }),

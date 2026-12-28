@@ -47,7 +47,12 @@ export const ClaimDialog = ({
   onClose,
   onDone,
 }: {
-  companies: Array<{ companyId: string; companyName: string }>;
+  /** Where the claim can go; it starts on the one marked `hiring`. */
+  companies: Array<{
+    companyId: string;
+    companyName: string;
+    hiring?: boolean;
+  }>;
   /** Today in India (YYYY-MM-DD). */
   today: string;
   /** Only this kind, with no switch: a reimbursement from Home. */
@@ -59,7 +64,10 @@ export const ClaimDialog = ({
   onClose: () => void;
   onDone: (view: MyPayView) => void;
 }) => {
-  const [companyId, setCompanyId] = useState(companies[0]?.companyId ?? '');
+  // The company they were hired through pays them, so it comes first.
+  const [companyId, setCompanyId] = useState(
+    (companies.find((c) => c.hiring) ?? companies[0])?.companyId ?? '',
+  );
   const [kind, setKind] = useState<ClaimKind>(only ?? 'REIMBURSEMENT');
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
