@@ -44,6 +44,8 @@ export interface AccountDoc {
   statusline: string | null;
   /** How reading the limits went at the last sync (see AccountUsage). */
   limitsState?: string | null;
+  /** When a sync last told this Claude what the person can do about it. */
+  advisedAt?: string | null;
   /** The newest limit reading. */
   latest: LimitReading | null;
   firstDay: string;
@@ -165,6 +167,8 @@ export interface IngestResult {
   readings: number;
   /** Runs under other sign-ins on the same computer, each kept as its own. */
   others: { account: AccountDoc; tokens: number }[];
+  /** Replies whose sign-in the computer could not tell (see UsageDevice). */
+  untold: number;
 }
 
 const LIMIT_STATES = ['ok', 'other', 'signin', 'nolimits', 'noclaude', 'old'];
@@ -196,6 +200,8 @@ export async function ingestUsage(
     lastSyncedAt: nowIso,
   };
   const split = payload.split === 1;
+  const untold =
+    typeof payload.untold === 'number' ? count(payload.untold) : null;
   const state =
     typeof payload.limitsState === 'string' &&
     LIMIT_STATES.includes(payload.limitsState)
@@ -377,9 +383,13 @@ export async function ingestUsage(
       lastSyncedAt: nowIso,
       updatedAt: nowIso,
     };
+    // Replies with no sign-in noted are this account's, as far as anyone
+    // can tell: only the account the sync ran under carries the count.
+    const here: UsageDevice =
+      main && untold != null ? { ...device, untold } : device;
     if (account) {
       const devices = [
-        device,
+        here,
         ...(account.devices ?? []).filter((d) => d.id !== deviceId),
       ].slice(0, 12);
       await accounts.updateOne(
@@ -394,7 +404,7 @@ export async function ingestUsage(
         key,
         ...details,
         sponsor: null,
-        devices: [device],
+        devices: [here],
         firstDay: today,
         createdAt: nowIso,
       };
@@ -494,5 +504,6 @@ export async function ingestUsage(
       account,
       tokens: parts[i + 1].rows.tokens,
     })),
+    untold: untold ?? 0,
   };
 }

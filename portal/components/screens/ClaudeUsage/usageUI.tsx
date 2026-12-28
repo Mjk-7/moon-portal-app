@@ -357,6 +357,18 @@ export function limitsMissing(account: AccountUsage, isSelf: boolean): string {
   }
 }
 
+/**
+ * A line for an account whose computer runs a Claude Code too old to note
+ * which sign-in each run used: runs with an API key may be in its numbers.
+ */
+export function untoldNote(account: AccountUsage): string | null {
+  if (isApiKey(account.authMethod) && !account.email) return null;
+  const devices = account.devices.filter((d) => (d.untold ?? 0) > 0);
+  if (!devices.length) return null;
+  const replies = devices.reduce((sum, d) => sum + (d.untold ?? 0), 0);
+  return `${replies.toLocaleString('en-US')} recent ${replies === 1 ? 'reply' : 'replies'} on ${devices.map((d) => d.name).join(', ')} came from a Claude Code too old to note which sign-in it used. If any of them used an API key, they are counted here. Updating Claude Code there keeps such runs apart from then on.`;
+}
+
 export const sponsorWords = (
   account: AccountUsage,
   companies: { id: string; name: string }[],

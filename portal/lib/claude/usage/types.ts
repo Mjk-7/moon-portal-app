@@ -65,6 +65,12 @@ export interface UsageDevice {
   name: string;
   os: string;
   lastSyncedAt: string;
+  /**
+   * Replies in its last sync (about 8 days) from a Claude Code too old to
+   * note which sign-in it used. They are counted under this account, so runs
+   * with an API key may be among them. Absent from a script that did not say.
+   */
+  untold?: number;
 }
 
 /** The weekly limit as a bar, cut into what each day added. */
@@ -220,6 +226,8 @@ export interface UsagePayload extends UsageGroup {
    * an API key or under another account are not in this account's numbers.
    */
   split?: number;
+  /** Replies whose session files do not say the sign-in (counted here). */
+  untold?: number;
   /** How reading the limits went on this computer (see AccountUsage). */
   limitsState?: string;
   /** Runs on this computer under other sign-ins, each its own account. */
