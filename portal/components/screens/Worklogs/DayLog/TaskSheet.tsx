@@ -405,7 +405,6 @@ const Details = ({
   points,
   editable,
   moveOptions,
-  showPoints,
   onAction,
 }: {
   task: DayTask;
@@ -413,7 +412,6 @@ const Details = ({
   points: DayPoint[];
   editable: boolean;
   moveOptions: PickerOption[];
-  showPoints: boolean;
   /** Assign to or Add info, from the Actions button beside its day. */
   onAction?: (action: TaskAction) => void;
 }) => {
@@ -480,7 +478,9 @@ const Details = ({
           />
         )}
       </div>
-      {showPoints && points.length > 0 && (
+      {/* An open task always shows its points, even with work points
+          turned off for the list: a note just added under it must show. */}
+      {points.length > 0 && (
         <ul className="mt-1.5">
           {(allPoints ? points : readablePoints(points)).map((p) => (
             <PointRow
@@ -1138,7 +1138,6 @@ export const TaskSheet = ({
             points={points}
             editable={canEdit}
             moveOptions={moveOptions}
-            showPoints={showPoints}
             onAction={
               canEdit ? (action) => setActing({ task, action }) : undefined
             }
