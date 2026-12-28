@@ -64,7 +64,7 @@ const MonthGrid = ({
   return (
     <div>
       <div className="mb-2 flex items-center gap-1">
-        <p className="flex-1 text-sm font-semibold text-white">
+        <p className="flex-1 text-sm font-semibold text-white auto-light:text-neutral-950">
           {month.format('MMMM YYYY')}
         </p>
         {!month.isSame(dayjs(), 'month') && (
@@ -74,7 +74,7 @@ const MonthGrid = ({
               onMonth(dayjs().startOf('month'));
               onSelect(null);
             }}
-            className="rounded-md px-2 py-1 text-[11px] text-neutral-400 hover:bg-white/[0.06] hover:text-white"
+            className="rounded-md px-2 py-1 text-[11px] text-neutral-400 hover:bg-white/[0.06] hover:text-white auto-light:text-neutral-600 auto-light:hover:bg-black/[0.06] auto-light:hover:text-neutral-950"
           >
             Today
           </button>
@@ -83,7 +83,7 @@ const MonthGrid = ({
           type="button"
           aria-label="Previous month"
           onClick={() => onMonth(month.subtract(1, 'month'))}
-          className="flex size-7 items-center justify-center rounded-md text-neutral-400 hover:bg-white/[0.06] hover:text-white"
+          className="flex size-7 items-center justify-center rounded-md text-neutral-400 hover:bg-white/[0.06] hover:text-white auto-light:text-neutral-600 auto-light:hover:bg-black/[0.06] auto-light:hover:text-neutral-950"
         >
           <Icon name="chevron_left" className="text-[18px]" />
         </button>
@@ -91,7 +91,7 @@ const MonthGrid = ({
           type="button"
           aria-label="Next month"
           onClick={() => onMonth(month.add(1, 'month'))}
-          className="flex size-7 items-center justify-center rounded-md text-neutral-400 hover:bg-white/[0.06] hover:text-white"
+          className="flex size-7 items-center justify-center rounded-md text-neutral-400 hover:bg-white/[0.06] hover:text-white auto-light:text-neutral-600 auto-light:hover:bg-black/[0.06] auto-light:hover:text-neutral-950"
         >
           <Icon name="chevron_right" className="text-[18px]" />
         </button>
@@ -100,7 +100,7 @@ const MonthGrid = ({
         {WEEKDAYS.map((d, i) => (
           <span
             key={i}
-            className="pb-1 text-[10px] font-medium text-neutral-600"
+            className="pb-1 text-[10px] font-medium text-neutral-600 auto-light:text-neutral-400"
           >
             {d}
           </span>
@@ -119,12 +119,12 @@ const MonthGrid = ({
               className={cn(
                 'relative mx-auto flex h-9 w-9 flex-col items-center justify-center rounded-lg text-xs tabular-nums transition-colors',
                 isSelected
-                  ? 'bg-white text-neutral-950'
+                  ? 'bg-white text-neutral-950 auto-light:bg-neutral-900 auto-light:text-white'
                   : isToday
-                    ? 'bg-white/[0.08] font-semibold text-white'
+                    ? 'bg-white/[0.08] font-semibold text-white auto-light:bg-black/[0.08] auto-light:text-neutral-950'
                     : inMonth
-                      ? 'text-neutral-300 hover:bg-white/[0.05]'
-                      : 'text-neutral-700 hover:bg-white/[0.03]',
+                      ? 'text-neutral-300 hover:bg-white/[0.05] auto-light:text-neutral-700 auto-light:hover:bg-black/[0.05]'
+                      : 'text-neutral-700 hover:bg-white/[0.03] auto-light:text-neutral-300 auto-light:hover:bg-black/[0.03]',
                 key < t && !isSelected && inMonth && 'text-neutral-500',
               )}
             >
@@ -213,7 +213,9 @@ const ItemRow = ({
       <p
         className={cn(
           'text-[13px] leading-5',
-          item.kind === 'repeat' ? 'text-neutral-400' : 'text-neutral-100',
+          item.kind === 'repeat'
+            ? 'text-neutral-400 auto-light:text-neutral-600'
+            : 'text-neutral-100 auto-light:text-neutral-900',
         )}
       >
         {itemTitle(item)}
@@ -222,7 +224,9 @@ const ItemRow = ({
         <p
           className={cn(
             'truncate text-[11px]',
-            overdue ? 'text-rose-300/80' : 'text-neutral-500',
+            overdue
+              ? 'text-rose-300/80 auto-light:text-rose-700/80'
+              : 'text-neutral-500',
           )}
         >
           {sub.join(' · ')}
@@ -237,7 +241,7 @@ const ItemRow = ({
       initial={{ opacity: 0, y: 4 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, x: 12 }}
-      className="group flex items-start gap-2.5 rounded-xl px-2 py-1.5 transition-colors hover:bg-white/[0.03]"
+      className="group flex items-start gap-2.5 rounded-xl px-2 py-1.5 transition-colors hover:bg-white/[0.03] auto-light:hover:bg-black/[0.03]"
     >
       {item.kind === 'task' && canTick ? (
         <button
@@ -245,18 +249,27 @@ const ItemRow = ({
           onClick={() => onTick(item.task.id)}
           aria-label={`Mark “${item.task.title}” done`}
           title="Mark done"
-          className="mt-0.5 flex size-[18px] shrink-0 items-center justify-center rounded-full border border-neutral-600 text-transparent transition-colors hover:border-emerald-400 hover:bg-emerald-400/10 hover:text-emerald-300"
+          className="mt-0.5 flex size-[18px] shrink-0 items-center justify-center rounded-full border border-neutral-600 text-transparent transition-colors hover:border-emerald-400 hover:bg-emerald-400/10 hover:text-emerald-300 auto-light:border-neutral-300 auto-light:hover:border-emerald-500 auto-light:hover:bg-emerald-500/10 auto-light:hover:text-emerald-700"
         >
           <Icon name="check" className="text-[12px]" />
         </button>
       ) : (
         <span className="mt-[3px] flex size-[18px] shrink-0 items-center justify-center">
           {item.kind === 'meeting' ? (
-            <Icon name="videocam" className="text-[16px] text-emerald-400" />
+            <Icon
+              name="videocam"
+              className="text-[16px] text-emerald-400 auto-light:text-emerald-600"
+            />
           ) : item.kind === 'repeat' ? (
-            <Icon name="repeat" className="text-[15px] text-amber-300/80" />
+            <Icon
+              name="repeat"
+              className="text-[15px] text-amber-300/80 auto-light:text-amber-700/80"
+            />
           ) : item.kind === 'step' ? (
-            <Icon name="flag" className="text-[15px] text-violet-300" />
+            <Icon
+              name="flag"
+              className="text-[15px] text-violet-300 auto-light:text-violet-700"
+            />
           ) : (
             <span className={cn('size-2 rounded-full', meta.dot)} />
           )}
@@ -274,7 +287,7 @@ const ItemRow = ({
           href={joinLink('', item.meeting, 'host')}
           target="_blank"
           rel="noreferrer"
-          className="mt-0.5 shrink-0 rounded-md bg-emerald-400/10 px-2 py-0.5 text-[11px] font-medium text-emerald-300 hover:bg-emerald-400/20"
+          className="mt-0.5 shrink-0 rounded-md bg-emerald-400/10 px-2 py-0.5 text-[11px] font-medium text-emerald-300 hover:bg-emerald-400/20 auto-light:bg-emerald-500/10 auto-light:text-emerald-700 auto-light:hover:bg-emerald-500/20"
         >
           Join
         </a>
@@ -299,27 +312,27 @@ const PlanRow = ({
   return (
     <Link
       href={APP_ROUTES.plans}
-      className="block rounded-xl p-2 transition-colors hover:bg-white/[0.03]"
+      className="block rounded-xl p-2 transition-colors hover:bg-white/[0.03] auto-light:hover:bg-black/[0.03]"
     >
       <div className="flex items-center gap-2">
-        <p className="min-w-0 flex-1 truncate text-[13px] font-medium text-neutral-100">
+        <p className="min-w-0 flex-1 truncate text-[13px] font-medium text-neutral-100 auto-light:text-neutral-900">
           {plan.title}
         </p>
         <span
           className={cn(
             'shrink-0 rounded-full px-1.5 py-px text-[10px] font-medium',
             plan.status === 'ACTIVE'
-              ? 'bg-sky-400/10 text-sky-300'
-              : 'bg-white/[0.06] text-neutral-400',
+              ? 'bg-sky-400/10 text-sky-300 auto-light:bg-sky-500/10 auto-light:text-sky-700'
+              : 'bg-white/[0.06] text-neutral-400 auto-light:bg-black/[0.06] auto-light:text-neutral-600',
           )}
         >
           {plan.status === 'ACTIVE' ? 'Active' : 'Idea'}
         </span>
       </div>
       <div className="mt-1.5 flex items-center gap-2">
-        <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/[0.06]">
+        <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/[0.06] auto-light:bg-black/[0.06]">
           <div
-            className="h-full rounded-full bg-violet-400"
+            className="h-full rounded-full bg-violet-400 auto-light:bg-violet-500"
             style={{ width: `${percent}%` }}
           />
         </div>
@@ -361,7 +374,7 @@ const Card = ({
 }) => (
   <section
     className={cn(
-      'rounded-2xl border border-white/[0.07] bg-white/[0.02] p-3',
+      'rounded-2xl border border-white/[0.07] bg-white/[0.02] p-3 auto-light:border-black/[0.07] auto-light:bg-black/[0.02]',
       className,
     )}
   >
@@ -444,7 +457,7 @@ export const AgendaPanel = ({
             }}
             onMonth={setMonth}
           />
-          <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 border-t border-white/[0.05] px-1 pt-2.5">
+          <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 border-t border-white/[0.05] px-1 pt-2.5 auto-light:border-black/[0.05]">
             {(['task', 'step', 'repeat', 'meeting'] as const)
               .filter((k) => k !== 'meeting' || agenda?.meetings)
               .map((k) => (
@@ -469,14 +482,14 @@ export const AgendaPanel = ({
             <button
               type="button"
               onClick={() => setSelected(null)}
-              className="text-[11px] text-neutral-500 hover:text-white"
+              className="text-[11px] text-neutral-500 hover:text-white auto-light:hover:text-neutral-950"
             >
               Show all
             </button>
           ) : agenda?.meetings ? (
             <Link
               href={APP_ROUTES.meet}
-              className="text-[11px] text-neutral-500 hover:text-white"
+              className="text-[11px] text-neutral-500 hover:text-white auto-light:hover:text-neutral-950"
             >
               {meetingsAhead
                 ? `${meetingsAhead} ${meetingsAhead === 1 ? 'meeting' : 'meetings'}`
@@ -490,7 +503,7 @@ export const AgendaPanel = ({
             {[0, 1, 2, 3].map((i) => (
               <div
                 key={i}
-                className="h-9 animate-pulse rounded-lg bg-white/[0.03]"
+                className="h-9 animate-pulse rounded-lg bg-white/[0.03] auto-light:bg-black/[0.03]"
               />
             ))}
           </div>
@@ -514,12 +527,12 @@ export const AgendaPanel = ({
                   className={cn(
                     'px-2 pb-0.5 pt-1.5 text-[11px] font-medium',
                     b.key === 'overdue'
-                      ? 'text-rose-300/90'
-                      : 'text-neutral-400',
+                      ? 'text-rose-300/90 auto-light:text-rose-700/90'
+                      : 'text-neutral-400 auto-light:text-neutral-600',
                   )}
                 >
                   {b.label}
-                  <span className="ml-1.5 text-neutral-600">
+                  <span className="ml-1.5 text-neutral-600 auto-light:text-neutral-400">
                     {b.items.length}
                   </span>
                 </p>
@@ -542,7 +555,7 @@ export const AgendaPanel = ({
                 </ul>
                 {(b.key === 'anytime' || b.key === 'later') &&
                   b.items.length > 6 && (
-                    <p className="px-2 pt-0.5 text-[11px] text-neutral-600">
+                    <p className="px-2 pt-0.5 text-[11px] text-neutral-600 auto-light:text-neutral-400">
                       +{b.items.length - 6} more
                     </p>
                   )}
@@ -562,7 +575,7 @@ export const AgendaPanel = ({
           action={
             <Link
               href={APP_ROUTES.plans}
-              className="text-[11px] text-neutral-500 hover:text-white"
+              className="text-[11px] text-neutral-500 hover:text-white auto-light:hover:text-neutral-950"
             >
               All plans
             </Link>

@@ -7,6 +7,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { toast, Toaster } from 'sonner';
 
+import { ThemeChoice, useAutoThemeBody } from '@/components/global/ThemeChoice';
 import type { PersonUsage } from '@/lib/claude/usage/types';
 import type {
   ActivityData,
@@ -33,6 +34,7 @@ import {
 } from '../Admin/shared/AdminUI';
 import { CompanyMark, errorText } from '../Admin/Workspace/shared';
 import { DocumentsPanel } from '../Documents/MyDocuments';
+import { useResolvedTheme } from '../Meet/useResolvedTheme';
 import { ActivityGrid } from './ActivityGrid';
 import { AgendaPanel } from './AgendaPanel';
 import { ClaudeUsagePanel } from './ClaudeUsage';
@@ -58,22 +60,23 @@ const Header = ({
   person: PagePerson | null;
   isSelf: boolean;
 }) => (
-  <header className="sticky top-0 z-20 flex h-12 shrink-0 items-center gap-2 border-b border-white/[0.07] bg-neutral-950/80 px-4 text-sm backdrop-blur-xl">
+  <header className="sticky top-0 z-20 flex h-12 shrink-0 items-center gap-2 border-b border-white/[0.07] bg-neutral-950/80 px-4 text-sm backdrop-blur-xl auto-light:border-black/[0.07] auto-light:bg-neutral-50/80">
     <Link
       href={APP_ROUTES.home}
       aria-label="Home"
-      className="flex size-7 items-center justify-center rounded-lg text-neutral-500 hover:bg-white/[0.06] hover:text-white"
+      className="flex size-7 items-center justify-center rounded-lg text-neutral-500 hover:bg-white/[0.06] hover:text-white auto-light:hover:bg-black/[0.06] auto-light:hover:text-neutral-950"
     >
       <Icon name="arrow_back" className="text-[18px]" />
     </Link>
-    <span className="truncate font-medium text-neutral-200">
+    <span className="truncate font-medium text-neutral-200 auto-light:text-neutral-800">
       {isSelf ? 'Your page' : (person?.name ?? 'Person')}
     </span>
     <div className="flex-1" />
+    <ThemeChoice />
     {isSelf && (
       <Link
         href={APP_ROUTES.userWorklogs}
-        className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-neutral-950 transition-colors hover:bg-neutral-200"
+        className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-neutral-950 transition-colors hover:bg-neutral-200 auto-light:bg-neutral-900 auto-light:text-white auto-light:hover:bg-neutral-700"
       >
         <Icon name="edit_note" className="text-[16px]" />
         <span className="hidden sm:inline">Today’s worklog</span>
@@ -95,12 +98,12 @@ const Profile = ({
       src={person?.avatar}
       name={person?.name}
       size={64}
-      className="ring-4 ring-white/[0.03]"
+      className="ring-4 ring-white/[0.03] auto-light:ring-black/[0.03]"
     />
     <div className="min-w-0">
-      <h1 className="truncate text-2xl font-bold tracking-tight text-white md:text-[28px]">
+      <h1 className="truncate text-2xl font-bold tracking-tight text-white auto-light:text-neutral-950 md:text-[28px]">
         {person?.name ?? (
-          <span className="inline-block h-7 w-48 animate-pulse rounded bg-white/[0.06]" />
+          <span className="inline-block h-7 w-48 animate-pulse rounded bg-white/[0.06] auto-light:bg-black/[0.06]" />
         )}
       </h1>
       <p className="mt-0.5 truncate text-sm text-neutral-500">
@@ -115,7 +118,7 @@ const Profile = ({
             .map((c) => (
               <span
                 key={c.id}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.07] bg-white/[0.03] py-0.5 pl-0.5 pr-2.5 text-[11px] text-neutral-300"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.07] bg-white/[0.03] py-0.5 pl-0.5 pr-2.5 text-[11px] text-neutral-300 auto-light:border-black/[0.07] auto-light:bg-black/[0.03] auto-light:text-neutral-700"
               >
                 <CompanyMark
                   name={c.name}
@@ -152,6 +155,8 @@ const withCoreNames = <
 
 export const UserPage = ({ userId }: { userId?: string }) => {
   const { user } = useUser();
+  useAutoThemeBody();
+  const theme = useResolvedTheme();
   const personId = userId ?? user?.id;
   const isSelf = !!user?.id && personId === user.id;
 
@@ -273,13 +278,16 @@ export const UserPage = ({ userId }: { userId?: string }) => {
 
   if (error)
     return (
-      <div className="fixed inset-0 flex items-center justify-center bg-neutral-950 md:left-16">
+      <div className="auto-theme fixed inset-0 flex items-center justify-center bg-neutral-950 auto-light:bg-neutral-50 md:left-16">
         <EmptyState
           icon="person_off"
           title="We couldn’t open this page"
           description={error}
           action={
-            <Link href={APP_ROUTES.home} className="text-sm text-sky-300">
+            <Link
+              href={APP_ROUTES.home}
+              className="text-sm text-sky-300 auto-light:text-sky-700"
+            >
               Back home
             </Link>
           }
@@ -289,7 +297,7 @@ export const UserPage = ({ userId }: { userId?: string }) => {
 
   if (!personId)
     return (
-      <div className="fixed inset-0 flex items-center justify-center bg-neutral-950 md:left-16">
+      <div className="auto-theme fixed inset-0 flex items-center justify-center bg-neutral-950 auto-light:bg-neutral-50 md:left-16">
         <Spin className="size-5" />
       </div>
     );
@@ -298,7 +306,7 @@ export const UserPage = ({ userId }: { userId?: string }) => {
   const pickDay = (day: string) => setPeriod(periodOf('day', dayjs(day)));
 
   return (
-    <div className="custom-scrollbar fixed inset-0 overflow-y-auto bg-neutral-950 pb-[72px] text-neutral-100 md:left-16 md:pb-0">
+    <div className="auto-theme custom-scrollbar fixed inset-0 overflow-y-auto bg-neutral-950 pb-[72px] text-neutral-100 [--up-general:#404040] [--up-mark:#e5e5e5] auto-light:bg-neutral-50 auto-light:text-neutral-900 auto-light:[--up-general:#d4d4d4] auto-light:[--up-mark:#525252] md:left-16 md:pb-0">
       <Header person={person} isSelf={isSelf} />
 
       <motion.main
@@ -390,7 +398,7 @@ export const UserPage = ({ userId }: { userId?: string }) => {
           </>
         )}
       </motion.main>
-      <Toaster theme="dark" position="bottom-right" richColors />
+      <Toaster theme={theme} position="bottom-right" richColors />
     </div>
   );
 };

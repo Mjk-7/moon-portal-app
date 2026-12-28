@@ -67,22 +67,30 @@ const THEMES = {
     skeleton: 'bg-neutral-100',
   },
   dark: {
-    card: 'bg-white/[0.03] ring-1 ring-white/[0.07]',
-    title: 'text-neutral-100',
+    card: 'bg-white/[0.03] ring-1 ring-white/[0.07] auto-light:bg-black/[0.03] auto-light:ring-black/[0.07]',
+    title: 'text-neutral-100 auto-light:text-neutral-900',
     muted: 'text-neutral-500',
-    divide: 'divide-white/[0.06]',
-    ghost: 'text-neutral-200 ring-1 ring-white/10 hover:bg-white/[0.06]',
-    primary: 'bg-white text-neutral-950 hover:bg-neutral-200',
-    footer: 'border-white/[0.06] bg-white/[0.02]',
-    seg: 'bg-white/[0.05]',
-    segOn: 'bg-white/10 text-white',
-    segOff: 'text-neutral-400 hover:text-neutral-200',
+    divide: 'divide-white/[0.06] auto-light:divide-black/[0.06]',
+    ghost:
+      'text-neutral-200 ring-1 ring-white/10 hover:bg-white/[0.06] auto-light:text-neutral-800 auto-light:ring-black/10 auto-light:hover:bg-black/[0.06]',
+    primary:
+      'bg-white text-neutral-950 hover:bg-neutral-200 auto-light:bg-neutral-900 auto-light:text-white auto-light:hover:bg-neutral-700',
+    footer:
+      'border-white/[0.06] bg-white/[0.02] auto-light:border-black/[0.06] auto-light:bg-black/[0.02]',
+    seg: 'bg-white/[0.05] auto-light:bg-black/[0.05]',
+    segOn:
+      'bg-white/10 text-white auto-light:bg-black/10 auto-light:text-neutral-950',
+    segOff:
+      'text-neutral-400 hover:text-neutral-200 auto-light:text-neutral-600 auto-light:hover:text-neutral-800',
     input:
-      'border-white/10 bg-white/[0.03] text-neutral-100 placeholder:text-neutral-600 focus:border-white/25',
-    dialog: 'border-white/10 bg-neutral-900 text-neutral-100',
-    company: 'bg-violet-400/10 text-violet-300',
-    party: 'bg-amber-400/10 text-amber-300',
-    skeleton: 'bg-white/[0.04]',
+      'border-white/10 bg-white/[0.03] text-neutral-100 placeholder:text-neutral-600 focus:border-white/25 auto-light:border-black/10 auto-light:bg-black/[0.03] auto-light:text-neutral-900 auto-light:placeholder:text-neutral-400 auto-light:focus:border-black/25',
+    dialog:
+      'border-white/10 bg-neutral-900 text-neutral-100 auto-light:border-black/10 auto-light:bg-white auto-light:text-neutral-900',
+    company:
+      'bg-violet-400/10 text-violet-300 auto-light:bg-violet-500/10 auto-light:text-violet-700',
+    party:
+      'bg-amber-400/10 text-amber-300 auto-light:bg-amber-500/10 auto-light:text-amber-700',
+    skeleton: 'bg-white/[0.04] auto-light:bg-black/[0.04]',
   },
 };
 type Theme = keyof typeof THEMES;
@@ -307,43 +315,43 @@ const STATUS: Record<
   TO_SIGN: {
     label: 'Waiting for you',
     light: 'bg-amber-50 text-amber-800 ring-amber-200',
-    dark: 'bg-amber-400/10 text-amber-300 ring-amber-400/20',
+    dark: 'bg-amber-400/10 text-amber-300 ring-amber-400/20 auto-light:bg-amber-500/10 auto-light:text-amber-700 auto-light:ring-amber-500/20',
     icon: 'draw',
   },
   UP_NEXT: {
     label: 'You sign later',
     light: 'bg-neutral-100 text-neutral-600 ring-neutral-200',
-    dark: 'bg-white/[0.05] text-neutral-400 ring-white/10',
+    dark: 'bg-white/[0.05] text-neutral-400 ring-white/10 auto-light:bg-black/[0.05] auto-light:text-neutral-600 auto-light:ring-black/10',
     icon: 'schedule',
   },
   WAITING_OTHERS: {
     label: 'Waiting for others',
     light: 'bg-sky-50 text-sky-800 ring-sky-200',
-    dark: 'bg-sky-400/10 text-sky-300 ring-sky-400/20',
+    dark: 'bg-sky-400/10 text-sky-300 ring-sky-400/20 auto-light:bg-sky-500/10 auto-light:text-sky-700 auto-light:ring-sky-500/20',
     icon: 'hourglass_top',
   },
   COMPLETED: {
     label: 'Signed',
     light: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
-    dark: 'bg-emerald-400/10 text-emerald-300 ring-emerald-400/20',
+    dark: 'bg-emerald-400/10 text-emerald-300 ring-emerald-400/20 auto-light:bg-emerald-500/10 auto-light:text-emerald-700 auto-light:ring-emerald-500/20',
     icon: 'task_alt',
   },
   DECLINED: {
     label: 'Declined',
     light: 'bg-rose-50 text-rose-700 ring-rose-200',
-    dark: 'bg-rose-400/10 text-rose-300 ring-rose-400/20',
+    dark: 'bg-rose-400/10 text-rose-300 ring-rose-400/20 auto-light:bg-rose-500/10 auto-light:text-rose-700 auto-light:ring-rose-500/20',
     icon: 'block',
   },
   VOIDED: {
     label: 'Withdrawn',
     light: 'bg-neutral-100 text-neutral-600 ring-neutral-200',
-    dark: 'bg-white/[0.05] text-neutral-400 ring-white/10',
+    dark: 'bg-white/[0.05] text-neutral-400 ring-white/10 auto-light:bg-black/[0.05] auto-light:text-neutral-600 auto-light:ring-black/10',
     icon: 'cancel',
   },
   EXPIRED: {
     label: 'Expired',
     light: 'bg-neutral-100 text-neutral-600 ring-neutral-200',
-    dark: 'bg-white/[0.05] text-neutral-400 ring-white/10',
+    dark: 'bg-white/[0.05] text-neutral-400 ring-white/10 auto-light:bg-black/[0.05] auto-light:text-neutral-600 auto-light:ring-black/10',
     icon: 'timer_off',
   },
 };
@@ -597,11 +605,14 @@ const LETTER_TONES = {
     neutral: 'bg-neutral-100 text-neutral-600',
   },
   dark: {
-    amber: 'bg-amber-400/10 text-amber-300',
-    sky: 'bg-sky-400/10 text-sky-300',
-    emerald: 'bg-emerald-400/10 text-emerald-300',
-    rose: 'bg-rose-400/10 text-rose-300',
-    neutral: 'bg-white/[0.06] text-neutral-400',
+    amber:
+      'bg-amber-400/10 text-amber-300 auto-light:bg-amber-500/10 auto-light:text-amber-700',
+    sky: 'bg-sky-400/10 text-sky-300 auto-light:bg-sky-500/10 auto-light:text-sky-700',
+    emerald:
+      'bg-emerald-400/10 text-emerald-300 auto-light:bg-emerald-500/10 auto-light:text-emerald-700',
+    rose: 'bg-rose-400/10 text-rose-300 auto-light:bg-rose-500/10 auto-light:text-rose-700',
+    neutral:
+      'bg-white/[0.06] text-neutral-400 auto-light:bg-black/[0.06] auto-light:text-neutral-600',
   },
 };
 
@@ -705,10 +716,10 @@ const RequestLetterDialog = ({
                   kind === k.kind
                     ? theme === 'light'
                       ? 'border-neutral-900 bg-neutral-50'
-                      : 'border-white/40 bg-white/[0.06]'
+                      : 'border-white/40 bg-white/[0.06] auto-light:border-black/40 auto-light:bg-black/[0.06]'
                     : theme === 'light'
                       ? 'border-neutral-200 hover:border-neutral-300'
-                      : 'border-white/10 hover:border-white/20',
+                      : 'border-white/10 hover:border-white/20 auto-light:border-black/10 auto-light:hover:border-black/20',
                 )}
               >
                 <span className={cn('text-sm font-medium', t.title)}>

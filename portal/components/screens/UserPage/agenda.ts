@@ -26,10 +26,26 @@ export const KIND_META: Record<
   AgendaKind,
   { label: string; dot: string; icon: string }
 > = {
-  task: { label: 'Task', dot: 'bg-sky-400', icon: 'task_alt' },
-  step: { label: 'Plan step', dot: 'bg-violet-400', icon: 'map' },
-  repeat: { label: 'Repeats', dot: 'bg-amber-400', icon: 'repeat' },
-  meeting: { label: 'Meeting', dot: 'bg-emerald-400', icon: 'videocam' },
+  task: {
+    label: 'Task',
+    dot: 'bg-sky-400 auto-light:bg-sky-500',
+    icon: 'task_alt',
+  },
+  step: {
+    label: 'Plan step',
+    dot: 'bg-violet-400 auto-light:bg-violet-500',
+    icon: 'map',
+  },
+  repeat: {
+    label: 'Repeats',
+    dot: 'bg-amber-400 auto-light:bg-amber-500',
+    icon: 'repeat',
+  },
+  meeting: {
+    label: 'Meeting',
+    dot: 'bg-emerald-400 auto-light:bg-emerald-500',
+    icon: 'videocam',
+  },
 };
 
 export const today = () => dayjs().format('YYYY-MM-DD');

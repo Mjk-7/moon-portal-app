@@ -407,7 +407,7 @@ const AccountCard = ({
             <select
               value={account.sponsor ?? ''}
               onChange={(e) => onSponsor(account, e.target.value || null)}
-              className="rounded-lg border border-white/10 bg-neutral-900 px-2 py-1.5 text-[12px] text-neutral-100 outline-none focus-visible:ring-2 focus-visible:ring-white/30"
+              className="rounded-lg border border-white/10 bg-neutral-900 px-2 py-1.5 text-[12px] text-neutral-100 outline-none focus-visible:ring-2 focus-visible:ring-white/30 auto-light:border-black/10 auto-light:bg-white auto-light:text-neutral-900 auto-light:focus-visible:ring-black/30"
             >
               <option value="">Not said</option>
               {data.companies.map((c) => (

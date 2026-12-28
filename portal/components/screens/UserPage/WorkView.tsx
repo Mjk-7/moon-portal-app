@@ -44,13 +44,31 @@ import {
 /* -------------------------------------------------------------------------- */
 
 const STATUS_STYLE: Record<string, { icon: string; className: string }> = {
-  done: { icon: 'check_circle', className: 'text-emerald-400' },
-  doing: { icon: 'pending', className: 'text-amber-300' },
-  paused: { icon: 'pause_circle', className: 'text-neutral-400' },
-  waiting: { icon: 'help', className: 'text-violet-300' },
-  blocked: { icon: 'block', className: 'text-rose-400' },
+  done: {
+    icon: 'check_circle',
+    className: 'text-emerald-400 auto-light:text-emerald-600',
+  },
+  doing: {
+    icon: 'pending',
+    className: 'text-amber-300 auto-light:text-amber-700',
+  },
+  paused: {
+    icon: 'pause_circle',
+    className: 'text-neutral-400 auto-light:text-neutral-600',
+  },
+  waiting: {
+    icon: 'help',
+    className: 'text-violet-300 auto-light:text-violet-700',
+  },
+  blocked: {
+    icon: 'block',
+    className: 'text-rose-400 auto-light:text-rose-600',
+  },
   not_done: { icon: 'cancel', className: 'text-neutral-500' },
-  failed: { icon: 'dangerous', className: 'text-rose-400' },
+  failed: {
+    icon: 'dangerous',
+    className: 'text-rose-400 auto-light:text-rose-600',
+  },
 };
 
 const StatusIcon = ({ status }: { status: WorkPoint['status'] }) => {
@@ -67,7 +85,7 @@ const StatusIcon = ({ status }: { status: WorkPoint['status'] }) => {
           className={cn('text-[16px]', style.className)}
         />
       ) : (
-        <span className="size-1.5 rounded-full bg-neutral-600" />
+        <span className="size-1.5 rounded-full bg-neutral-600 auto-light:bg-neutral-300" />
       )}
     </span>
   );
@@ -79,7 +97,7 @@ export const BotMark = ({ className }: { className?: string }) => (
     title="Done by your bot"
     aria-label="Done by your bot"
     className={cn(
-      'inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-orange-400/15 text-orange-300',
+      'inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-orange-400/15 text-orange-300 auto-light:bg-orange-500/15 auto-light:text-orange-700',
       className,
     )}
   >
@@ -157,7 +175,9 @@ const PointRow = ({
           onClick={() => setPicking(!picking)}
           className={cn(
             'rounded-md',
-            picking ? 'bg-white/[0.08]' : 'hover:bg-white/[0.06]',
+            picking
+              ? 'bg-white/[0.08] auto-light:bg-black/[0.08]'
+              : 'hover:bg-white/[0.06] auto-light:hover:bg-black/[0.06]',
           )}
         >
           <StatusIcon status={point.status} />
@@ -171,8 +191,8 @@ const PointRow = ({
             className={cn(
               'min-w-0 flex-1 text-[13px] leading-5',
               point.status === 'not_done'
-                ? 'text-neutral-500 line-through decoration-neutral-700'
-                : 'text-neutral-200',
+                ? 'text-neutral-500 line-through decoration-neutral-700 auto-light:decoration-neutral-300'
+                : 'text-neutral-200 auto-light:text-neutral-800',
             )}
           >
             {point.isPrivate && (
@@ -197,7 +217,7 @@ const PointRow = ({
           </span>
           {timing && <span className="tabular-nums">{timing.start}</span>}
           {timing?.took && (
-            <span className="font-medium tabular-nums text-neutral-300">
+            <span className="font-medium tabular-nums text-neutral-300 auto-light:text-neutral-700">
               {timing.took}
             </span>
           )}
@@ -213,8 +233,8 @@ const PointRow = ({
                 className={cn(
                   'flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] transition-colors disabled:opacity-50',
                   point.status === s
-                    ? 'border-white/30 bg-white/10 text-white'
-                    : 'border-white/10 text-neutral-400 hover:border-white/25 hover:text-neutral-200',
+                    ? 'border-white/30 bg-white/10 text-white auto-light:border-black/30 auto-light:bg-black/10 auto-light:text-neutral-950'
+                    : 'border-white/10 text-neutral-400 hover:border-white/25 hover:text-neutral-200 auto-light:border-black/10 auto-light:text-neutral-600 auto-light:hover:border-black/25 auto-light:hover:text-neutral-800',
                 )}
               >
                 <Icon
@@ -236,7 +256,7 @@ const sameWords = (a: string, b: string) =>
   a.trim().toLowerCase() === b.trim().toLowerCase();
 
 const ClosedChip = ({ at }: { at?: string | null }) => (
-  <span className="shrink-0 rounded-full bg-emerald-500/10 px-2 py-px text-[10px] font-medium text-emerald-300">
+  <span className="shrink-0 rounded-full bg-emerald-500/10 px-2 py-px text-[10px] font-medium text-emerald-300 auto-light:text-emerald-700">
     Closed {dayjs(at).format('D MMM')}
   </span>
 );
@@ -270,17 +290,22 @@ const TaskBlock = ({ group, bare }: { group: TaskGroup; bare?: boolean }) => {
             className={cn(
               'text-[15px]',
               group.task?.status === 'DONE'
-                ? 'text-emerald-400'
+                ? 'text-emerald-400 auto-light:text-emerald-600'
                 : 'text-neutral-500',
             )}
           />
         ) : (
-          <Icon name="segment" className="text-[15px] text-neutral-600" />
+          <Icon
+            name="segment"
+            className="text-[15px] text-neutral-600 auto-light:text-neutral-400"
+          />
         )}
         <p
           className={cn(
             'min-w-0 flex-1 truncate text-[13px] font-semibold',
-            group.task ? 'text-neutral-100' : 'text-neutral-400',
+            group.task
+              ? 'text-neutral-100 auto-light:text-neutral-900'
+              : 'text-neutral-400 auto-light:text-neutral-600',
           )}
         >
           {group.task?.title ?? 'Other work'}
@@ -294,7 +319,10 @@ const TaskBlock = ({ group, bare }: { group: TaskGroup; bare?: boolean }) => {
       </div>
       {group.points.length > 0 && (
         <ul
-          className={cn(!bare && 'ml-[7px] border-l border-white/[0.06] pl-4')}
+          className={cn(
+            !bare &&
+              'ml-[7px] border-l border-white/[0.06] pl-4 auto-light:border-black/[0.06]',
+          )}
         >
           {group.points.map((p) => (
             <PointRow key={p.key} point={p} />
@@ -341,18 +369,18 @@ const ProjectCard = ({
     ? Math.round((group.done / group.points) * 100)
     : 0;
   return (
-    <div className="overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.02]">
+    <div className="overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.02] auto-light:border-black/[0.07] auto-light:bg-black/[0.02]">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-white/[0.02]"
+        className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-white/[0.02] auto-light:hover:bg-black/[0.02]"
       >
         <span
           className="h-8 w-1 shrink-0 rounded-full"
           style={{ backgroundColor: color }}
         />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold text-white">
+          <p className="truncate text-sm font-semibold text-white auto-light:text-neutral-950">
             {/* Under its company, the core one reads "ZONE (Core)". */}
             {project
               ? project.isCore && !project.isPersonal
@@ -366,7 +394,7 @@ const ProjectCard = ({
         </div>
         {group.points > 0 && (
           <div className="hidden w-24 sm:block">
-            <div className="h-1 overflow-hidden rounded-full bg-white/[0.06]">
+            <div className="h-1 overflow-hidden rounded-full bg-white/[0.06] auto-light:bg-black/[0.06]">
               <div
                 className="h-full rounded-full"
                 style={{ width: `${percent}%`, backgroundColor: color }}
@@ -382,7 +410,7 @@ const ProjectCard = ({
             href={`${APP_ROUTES.projects}/${project.id}?view=worklogs`}
             onClick={(e) => e.stopPropagation()}
             title="Open project"
-            className="flex size-7 shrink-0 items-center justify-center rounded-lg text-neutral-500 hover:bg-white/[0.06] hover:text-white"
+            className="flex size-7 shrink-0 items-center justify-center rounded-lg text-neutral-500 hover:bg-white/[0.06] hover:text-white auto-light:hover:bg-black/[0.06] auto-light:hover:text-neutral-950"
           >
             <Icon name="arrow_outward" className="text-[16px]" />
           </Link>
@@ -400,7 +428,7 @@ const ProjectCard = ({
             transition={{ duration: 0.18, ease: 'easeOut' }}
             className="overflow-hidden"
           >
-            <div className="divide-y divide-white/[0.04] border-t border-white/[0.05] px-4 py-1">
+            <div className="divide-y divide-white/[0.04] border-t border-white/[0.05] px-4 py-1 auto-light:divide-black/[0.04] auto-light:border-black/[0.05]">
               {group.tasks.map((t, i) => (
                 <TaskBlock
                   key={t.task?.id ?? `other-${i}`}
@@ -424,7 +452,7 @@ const CompanySection = ({ group }: { group: CompanyGroup }) => (
     <div className="mb-2.5 flex items-center gap-2">
       {group.company ? (
         group.company.isPersonal ? (
-          <span className="flex size-5 items-center justify-center rounded-md bg-white/[0.06] text-neutral-400">
+          <span className="flex size-5 items-center justify-center rounded-md bg-white/[0.06] text-neutral-400 auto-light:bg-black/[0.06] auto-light:text-neutral-600">
             <Icon name="lock" className="text-[12px]" />
           </span>
         ) : (
@@ -436,15 +464,17 @@ const CompanySection = ({ group }: { group: CompanyGroup }) => (
           />
         )
       ) : (
-        <span className="flex size-5 items-center justify-center rounded-md bg-white/[0.06] text-neutral-500">
+        <span className="flex size-5 items-center justify-center rounded-md bg-white/[0.06] text-neutral-500 auto-light:bg-black/[0.06]">
           <Icon name="link_off" className="text-[12px]" />
         </span>
       )}
-      <p className="text-xs font-semibold uppercase tracking-wider text-neutral-300">
+      <p className="text-xs font-semibold uppercase tracking-wider text-neutral-300 auto-light:text-neutral-700">
         {group.company?.name ?? 'Not linked yet'}
       </p>
       {group.company?.isPersonal && (
-        <span className="text-[11px] text-neutral-600">only you see this</span>
+        <span className="text-[11px] text-neutral-600 auto-light:text-neutral-400">
+          only you see this
+        </span>
       )}
       <span className="ml-auto text-[11px] text-neutral-500">
         {countText(group)}
@@ -483,7 +513,7 @@ const ShareBar = ({ groups }: { groups: CompanyGroup[] }) => {
           ? colorFor(p.project.id, p.project.color)
           : c.company?.isPersonal
             ? '#737373'
-            : '#404040',
+            : 'var(--up-general, #404040)',
         value: p.points,
       })),
     )
@@ -510,20 +540,20 @@ const ShareBar = ({ groups }: { groups: CompanyGroup[] }) => {
         {segments.slice(0, 6).map((s) => (
           <span
             key={s.id}
-            className="inline-flex items-center gap-1.5 text-[11px] text-neutral-400"
+            className="inline-flex items-center gap-1.5 text-[11px] text-neutral-400 auto-light:text-neutral-600"
           >
             <span
               className="size-2 rounded-full"
               style={{ backgroundColor: s.color }}
             />
             {s.label}
-            <span className="tabular-nums text-neutral-600">
+            <span className="tabular-nums text-neutral-600 auto-light:text-neutral-400">
               {Math.round((s.value / total) * 100)}%
             </span>
           </span>
         ))}
         {segments.length > 6 && (
-          <span className="text-[11px] text-neutral-600">
+          <span className="text-[11px] text-neutral-600 auto-light:text-neutral-400">
             +{segments.length - 6} more
           </span>
         )}
@@ -543,7 +573,7 @@ const Metric = ({
 }) => (
   <div className="min-w-0">
     <p className="text-[11px] font-medium text-neutral-500">{label}</p>
-    <p className="mt-0.5 text-2xl font-semibold tabular-nums tracking-tight text-white">
+    <p className="mt-0.5 text-2xl font-semibold tabular-nums tracking-tight text-white auto-light:text-neutral-950">
       {value}
     </p>
     {hint && <p className="truncate text-[11px] text-neutral-500">{hint}</p>}
@@ -577,25 +607,25 @@ const TimingCard = ({ points }: { points: WorkPoint[] }) => {
       >
         <Icon name={icon} className="text-[14px]" />
       </span>
-      <p className="min-w-0 flex-1 truncate text-xs text-neutral-300">
+      <p className="min-w-0 flex-1 truncate text-xs text-neutral-300 auto-light:text-neutral-700">
         {label}
         <span className="ml-1.5 tabular-nums text-neutral-500">
           {s.done}/{s.points} done
           {s.typicalMs != null && ` · ${formatMs(s.typicalMs)} each`}
         </span>
       </p>
-      <p className="shrink-0 text-xs font-semibold tabular-nums text-white">
+      <p className="shrink-0 text-xs font-semibold tabular-nums text-white auto-light:text-neutral-950">
         {s.timed ? formatMs(s.totalMs) : '–'}
       </p>
     </div>
   );
   return (
-    <div className="grid gap-4 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4 sm:grid-cols-[180px_1fr]">
+    <div className="grid gap-4 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4 auto-light:border-black/[0.07] auto-light:bg-black/[0.02] sm:grid-cols-[180px_1fr]">
       <div>
         <p className="text-[11px] font-medium text-neutral-500">
           Execution time
         </p>
-        <p className="mt-0.5 text-2xl font-semibold tabular-nums tracking-tight text-white">
+        <p className="mt-0.5 text-2xl font-semibold tabular-nums tracking-tight text-white auto-light:text-neutral-950">
           {all.timed ? formatMs(all.totalMs) : '–'}
         </p>
         <p className="text-[11px] text-neutral-500">
@@ -603,21 +633,21 @@ const TimingCard = ({ points }: { points: WorkPoint[] }) => {
           {all.typicalMs != null && ` · ${formatMs(all.typicalMs)} each`}
         </p>
       </div>
-      <div className="min-w-0 sm:border-l sm:border-white/[0.06] sm:pl-5">
+      <div className="min-w-0 sm:border-l sm:border-white/[0.06] sm:pl-5 auto-light:sm:border-black/[0.06]">
         <Row
           icon="back_hand"
           label="Hands-on"
           s={hands}
-          tone="bg-sky-400/15 text-sky-300"
+          tone="bg-sky-400/15 text-sky-300 auto-light:bg-sky-500/15 auto-light:text-sky-700"
         />
         <Row
           icon="smart_toy"
           label="By bot"
           s={bot}
-          tone="bg-orange-400/15 text-orange-300"
+          tone="bg-orange-400/15 text-orange-300 auto-light:bg-orange-500/15 auto-light:text-orange-700"
         />
         {all.blockedMs >= 60000 && (
-          <p className="mt-1 pl-[34px] text-[11px] text-rose-300/80">
+          <p className="mt-1 pl-[34px] text-[11px] text-rose-300/80 auto-light:text-rose-700/80">
             Blocked {formatMs(all.blockedMs)}
           </p>
         )}
@@ -675,11 +705,11 @@ const OriginCard = ({
     ? Math.round((counts.unexpected / known.length) * 100)
     : 0;
   return (
-    <div className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4">
+    <div className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4 auto-light:border-black/[0.07] auto-light:bg-black/[0.02]">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <p className="text-xs font-medium text-neutral-400">
+        <p className="text-xs font-medium text-neutral-400 auto-light:text-neutral-600">
           How the {period.kind} happened
-          <span className="ml-1.5 font-normal text-neutral-600">
+          <span className="ml-1.5 font-normal text-neutral-600 auto-light:text-neutral-400">
             planned, unexpected and delayed
           </span>
         </p>
@@ -708,7 +738,7 @@ const OriginCard = ({
                   className="flex h-full min-w-0 flex-1 flex-col justify-end"
                 >
                   <div
-                    className="flex w-full flex-col-reverse overflow-hidden rounded-sm bg-white/[0.04]"
+                    className="flex w-full flex-col-reverse overflow-hidden rounded-sm bg-white/[0.04] auto-light:bg-black/[0.04]"
                     style={{
                       height: total
                         ? `${Math.max(6, (total / most) * 100)}%`
@@ -735,7 +765,7 @@ const OriginCard = ({
               {days.map((day) => (
                 <span
                   key={day}
-                  className="flex-1 text-center text-[10px] text-neutral-600"
+                  className="flex-1 text-center text-[10px] text-neutral-600 auto-light:text-neutral-400"
                 >
                   {dayjs(day).format('dd D')}
                 </span>
@@ -812,7 +842,7 @@ export const WorkView = ({
               type="button"
               aria-label="Previous"
               onClick={() => onPeriod(shiftPeriod(period, -1))}
-              className="flex size-8 items-center justify-center rounded-lg text-neutral-400 hover:bg-white/[0.06] hover:text-white"
+              className="flex size-8 items-center justify-center rounded-lg text-neutral-400 hover:bg-white/[0.06] hover:text-white auto-light:text-neutral-600 auto-light:hover:bg-black/[0.06] auto-light:hover:text-neutral-950"
             >
               <Icon name="chevron_left" className="text-[20px]" />
             </button>
@@ -821,13 +851,13 @@ export const WorkView = ({
               aria-label="Next"
               disabled={isCurrent}
               onClick={() => onPeriod(shiftPeriod(period, 1))}
-              className="flex size-8 items-center justify-center rounded-lg text-neutral-400 hover:bg-white/[0.06] hover:text-white disabled:pointer-events-none disabled:opacity-30"
+              className="flex size-8 items-center justify-center rounded-lg text-neutral-400 hover:bg-white/[0.06] hover:text-white disabled:pointer-events-none disabled:opacity-30 auto-light:text-neutral-600 auto-light:hover:bg-black/[0.06] auto-light:hover:text-neutral-950"
             >
               <Icon name="chevron_right" className="text-[20px]" />
             </button>
           </div>
           <div className="min-w-0 flex-1">
-            <h2 className="whitespace-nowrap text-lg font-semibold leading-tight tracking-tight text-white">
+            <h2 className="whitespace-nowrap text-lg font-semibold leading-tight tracking-tight text-white auto-light:text-neutral-950">
               {label.title}
             </h2>
             {label.range && (
@@ -843,7 +873,7 @@ export const WorkView = ({
         </div>
 
         {/* Numbers */}
-        <div className="grid grid-cols-2 gap-4 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4 auto-light:border-black/[0.07] auto-light:bg-black/[0.02] sm:grid-cols-4">
           <Metric
             label="Tasks"
             value={data ? points.length : '–'}
@@ -900,7 +930,7 @@ export const WorkView = ({
               <button
                 type="button"
                 onClick={() => setExpandAll({ open: !expandAll?.open })}
-                className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs text-neutral-400 hover:bg-white/[0.06] hover:text-white"
+                className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs text-neutral-400 hover:bg-white/[0.06] hover:text-white auto-light:text-neutral-600 auto-light:hover:bg-black/[0.06] auto-light:hover:text-neutral-950"
               >
                 <Icon
                   name={expandAll?.open ? 'unfold_less' : 'unfold_more'}
@@ -918,13 +948,13 @@ export const WorkView = ({
             {[0, 1, 2].map((i) => (
               <div
                 key={i}
-                className="h-16 animate-pulse rounded-2xl bg-white/[0.03]"
+                className="h-16 animate-pulse rounded-2xl bg-white/[0.03] auto-light:bg-black/[0.03]"
               />
             ))}
           </div>
         ) : !points.length && !data.doneTasks.length ? (
-          <div className="rounded-2xl border border-dashed border-white/10 px-6 py-12 text-center">
-            <p className="text-sm text-neutral-300">
+          <div className="rounded-2xl border border-dashed border-white/10 px-6 py-12 text-center auto-light:border-black/10">
+            <p className="text-sm text-neutral-300 auto-light:text-neutral-700">
               Nothing logged in this period
             </p>
             <p className="mx-auto mt-1 max-w-sm text-xs text-neutral-500">
@@ -934,7 +964,7 @@ export const WorkView = ({
             {data.isSelf && (
               <Link
                 href={APP_ROUTES.userWorklogs}
-                className="mt-4 inline-flex items-center gap-1 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-neutral-950 hover:bg-neutral-200"
+                className="mt-4 inline-flex items-center gap-1 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-neutral-950 hover:bg-neutral-200 auto-light:bg-neutral-900 auto-light:text-white auto-light:hover:bg-neutral-700"
               >
                 Write today’s worklog
               </Link>
@@ -953,7 +983,7 @@ export const WorkView = ({
         )}
 
         {data && data.hiddenCount > 0 && (
-          <p className="text-center text-[11px] text-neutral-600">
+          <p className="text-center text-[11px] text-neutral-600 auto-light:text-neutral-400">
             {data.hiddenCount} more {data.hiddenCount === 1 ? 'task' : 'tasks'}{' '}
             in companies you are not part of.
           </p>

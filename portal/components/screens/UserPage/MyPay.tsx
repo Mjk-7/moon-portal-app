@@ -109,14 +109,14 @@ export const MyPayPanel = () => {
           }
         />
         {paidIn.length > 0 && (
-          <div className="divide-y divide-white/[0.05]">
+          <div className="divide-y divide-white/[0.05] auto-light:divide-black/[0.05]">
             {paidIn.map(({ companyId, companyName, pay }) => (
               <div
                 key={companyId}
                 className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"
               >
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-neutral-100">
+                  <p className="text-sm font-medium text-neutral-100 auto-light:text-neutral-900">
                     {companyName}
                   </p>
                   <p className="text-xs text-neutral-500">
@@ -129,9 +129,9 @@ export const MyPayPanel = () => {
                     <p className="text-[11px] uppercase tracking-wide text-neutral-500">
                       Next pay
                     </p>
-                    <p className="text-sm text-neutral-200">
+                    <p className="text-sm text-neutral-200 auto-light:text-neutral-800">
                       {longDay(pay!.next.dueOn)} ·{' '}
-                      <span className="font-semibold tabular-nums text-white">
+                      <span className="font-semibold tabular-nums text-white auto-light:text-neutral-950">
                         {formatAmount(pay!.next.amount, pay!.currency)}
                       </span>
                     </p>
@@ -151,11 +151,11 @@ export const MyPayPanel = () => {
             title="Your claims"
             description="Approved claims are paid on the Monday after."
           />
-          <div className="divide-y divide-white/[0.05]">
+          <div className="divide-y divide-white/[0.05] auto-light:divide-black/[0.05]">
             {data.claims.map((c) => (
               <div key={c.id} className="flex items-center gap-3 px-5 py-3">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-neutral-100">
+                  <p className="truncate text-sm font-medium text-neutral-100 auto-light:text-neutral-900">
                     {c.title}
                   </p>
                   <p className="truncate text-xs text-neutral-500">
@@ -167,7 +167,7 @@ export const MyPayPanel = () => {
                   </p>
                 </div>
                 <ClaimStatusPill claim={c} today={data.today} />
-                <p className="text-sm font-semibold tabular-nums text-white">
+                <p className="text-sm font-semibold tabular-nums text-white auto-light:text-neutral-950">
                   {formatAmount(c.approvedAmount ?? c.amount, c.currency)}
                 </p>
                 {c.bill && (
@@ -176,7 +176,7 @@ export const MyPayPanel = () => {
                     target="_blank"
                     rel="noreferrer"
                     aria-label="Open the bill"
-                    className="flex size-8 items-center justify-center rounded-lg text-neutral-400 hover:bg-white/10 hover:text-white"
+                    className="flex size-8 items-center justify-center rounded-lg text-neutral-400 hover:bg-white/10 hover:text-white auto-light:text-neutral-600 auto-light:hover:bg-black/10 auto-light:hover:text-neutral-950"
                   >
                     <Icon name="attach_file" className="text-[18px]" />
                   </a>
@@ -203,12 +203,12 @@ export const MyPayPanel = () => {
             description="Pay and approved claims show here once they are due."
           />
         ) : (
-          <div className="divide-y divide-white/[0.05]">
+          <div className="divide-y divide-white/[0.05] auto-light:divide-black/[0.05]">
             {[...due, ...done].map((p) => (
               <div key={p.id} className="px-5 py-3">
                 <div className="flex items-center gap-3">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-neutral-100">
+                    <p className="truncate text-sm font-medium text-neutral-100 auto-light:text-neutral-900">
                       {p.label}
                     </p>
                     <p className="truncate text-xs text-neutral-500">
@@ -230,7 +230,7 @@ export const MyPayPanel = () => {
                       {shortDay(p.dueOn)}
                     </Pill>
                   )}
-                  <p className="w-24 text-right text-sm font-semibold tabular-nums text-white">
+                  <p className="w-24 text-right text-sm font-semibold tabular-nums text-white auto-light:text-neutral-950">
                     {formatAmount(p.total, p.currency)}
                   </p>
                   {p.slip ? (
@@ -239,7 +239,7 @@ export const MyPayPanel = () => {
                       target="_blank"
                       rel="noreferrer"
                       title={`${p.slip.title} ${p.slip.number}`}
-                      className="inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-neutral-300 ring-1 ring-white/10 hover:bg-white/[0.06]"
+                      className="inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-neutral-300 ring-1 ring-white/10 hover:bg-white/[0.06] auto-light:text-neutral-700 auto-light:ring-black/10 auto-light:hover:bg-black/[0.06]"
                     >
                       <Icon name="download" className="text-[15px]" />
                       {p.slip.title === 'Payslip' ? 'Payslip' : 'Receipt'}
@@ -258,7 +258,9 @@ export const MyPayPanel = () => {
                         <span
                           className={cn(
                             'tabular-nums',
-                            l.amount < 0 ? 'text-rose-300' : 'text-emerald-300',
+                            l.amount < 0
+                              ? 'text-rose-300 auto-light:text-rose-700'
+                              : 'text-emerald-300 auto-light:text-emerald-700',
                           )}
                         >
                           {signedAmount(l.amount, p.currency)}
@@ -330,14 +332,16 @@ const BankPanel = ({
         }
       />
       {rows.length ? (
-        <div className="divide-y divide-white/[0.05]">
+        <div className="divide-y divide-white/[0.05] auto-light:divide-black/[0.05]">
           {rows.map(([label, value]) => (
             <div
               key={label}
               className="flex items-center justify-between gap-4 px-5 py-3 text-sm"
             >
               <span className="text-neutral-500">{label}</span>
-              <span className="truncate text-neutral-200">{value}</span>
+              <span className="truncate text-neutral-200 auto-light:text-neutral-800">
+                {value}
+              </span>
             </div>
           ))}
         </div>

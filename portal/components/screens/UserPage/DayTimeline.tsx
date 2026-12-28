@@ -168,13 +168,13 @@ export const DayTimeline = ({
 
   if (!days.length)
     return (
-      <div className="rounded-2xl border border-dashed border-white/10 px-6 py-12 text-center text-sm text-neutral-400">
+      <div className="rounded-2xl border border-dashed border-white/10 px-6 py-12 text-center text-sm text-neutral-400 auto-light:border-black/10 auto-light:text-neutral-600">
         No timed points in this period.
       </div>
     );
 
   return (
-    <div className="rounded-2xl border border-white/[0.07] bg-white/[0.02]">
+    <div className="rounded-2xl border border-white/[0.07] bg-white/[0.02] auto-light:border-black/[0.07] auto-light:bg-black/[0.02]">
       <div className="custom-scrollbar overflow-x-auto">
         <div className="min-w-[560px] px-4 pb-2 pt-3">
           {/* Hours */}
@@ -183,7 +183,7 @@ export const DayTimeline = ({
               <span
                 key={h}
                 className={cn(
-                  'absolute top-0 -translate-x-1/2 text-[10px] tabular-nums text-neutral-600',
+                  'absolute top-0 -translate-x-1/2 text-[10px] tabular-nums text-neutral-600 auto-light:text-neutral-400',
                   i % 2 && hours.length > 13 && 'hidden sm:inline',
                 )}
                 style={{ left: `${(i / (hours.length - 1)) * 100}%` }}
@@ -200,18 +200,20 @@ export const DayTimeline = ({
             return (
               <div
                 key={day}
-                className="flex items-stretch border-t border-white/[0.04]"
+                className="flex items-stretch border-t border-white/[0.04] auto-light:border-black/[0.04]"
               >
                 <div className="flex w-[72px] shrink-0 flex-col justify-center pr-2">
                   <p
                     className={cn(
                       'text-xs font-medium',
-                      isToday ? 'text-white' : 'text-neutral-400',
+                      isToday
+                        ? 'text-white auto-light:text-neutral-950'
+                        : 'text-neutral-400 auto-light:text-neutral-600',
                     )}
                   >
                     {isToday ? 'Today' : dayjs(day).format('ddd D')}
                   </p>
-                  <p className="text-[10px] text-neutral-600">
+                  <p className="text-[10px] text-neutral-600 auto-light:text-neutral-400">
                     {bars.length
                       ? `${new Set(bars.map((b) => b.point.key)).size} tasks`
                       : 'nothing yet'}
@@ -221,13 +223,13 @@ export const DayTimeline = ({
                   {hours.map((h, i) => (
                     <span
                       key={h}
-                      className="absolute inset-y-0 w-px bg-white/[0.035]"
+                      className="absolute inset-y-0 w-px bg-white/[0.035] auto-light:bg-black/[0.035]"
                       style={{ left: `${(i / (hours.length - 1)) * 100}%` }}
                     />
                   ))}
                   {isToday && (
                     <span
-                      className="absolute inset-y-0 z-10 w-px bg-rose-400/70"
+                      className="absolute inset-y-0 z-10 w-px bg-rose-400/70 auto-light:bg-rose-500/70"
                       style={{ left: `${x(day, now)}%` }}
                     />
                   )}
@@ -253,7 +255,7 @@ export const DayTimeline = ({
                           )
                         }
                         aria-label={bar.point.text}
-                        className="absolute origin-left overflow-hidden rounded-[4px] ring-white/60 focus:outline-none focus-visible:ring-1"
+                        className="absolute origin-left overflow-hidden rounded-[4px] ring-white/60 focus:outline-none focus-visible:ring-1 auto-light:ring-black/60"
                         style={{
                           left: `${left}%`,
                           width: `${width}%`,
@@ -277,7 +279,7 @@ export const DayTimeline = ({
                           return (
                             <span
                               key={j}
-                              className="absolute inset-y-0 bg-violet-950/70"
+                              className="absolute inset-y-0 bg-violet-950/70 auto-light:bg-violet-100/70"
                               style={{
                                 left: `${((wl - bar.from) / (bar.to - bar.from)) * 100}%`,
                                 width: `${((wr - wl) / (bar.to - bar.from)) * 100}%`,
@@ -324,7 +326,7 @@ export const DayTimeline = ({
                               ])
                             }
                             onBlur={() => setTip(null)}
-                            className="absolute z-20 flex size-3.5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-sky-400 text-[11px] font-bold leading-none text-neutral-950 transition-opacity"
+                            className="absolute z-20 flex size-3.5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-sky-400 text-[11px] font-bold leading-none text-neutral-950 transition-opacity auto-light:bg-sky-500 auto-light:text-white"
                             style={{
                               left: `${x(day, created)}%`,
                               top,
@@ -359,7 +361,7 @@ export const DayTimeline = ({
                               onMouseLeave={() => setTip(null)}
                               onFocus={(ev) => show(ev.currentTarget, lines)}
                               onBlur={() => setTip(null)}
-                              className="absolute z-10 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-neutral-950 transition-opacity"
+                              className="absolute z-10 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-neutral-950 transition-opacity auto-light:ring-neutral-50"
                               style={{
                                 left: `${left}%`,
                                 top,
@@ -368,7 +370,7 @@ export const DayTimeline = ({
                                   ? MARK_COLOR[e.status]
                                   : e.by === 'claude'
                                     ? '#fdba74'
-                                    : '#e5e5e5',
+                                    : 'var(--up-mark, #e5e5e5)',
                               }}
                             />
                           );
@@ -387,20 +389,22 @@ export const DayTimeline = ({
         createPortal(
           <div
             role="tooltip"
-            className="pointer-events-none fixed z-[1400] max-w-[280px] -translate-x-1/2 rounded-lg border border-white/10 bg-neutral-900 px-2.5 py-1.5 text-[11px] leading-4 text-neutral-200 shadow-xl shadow-black/40"
+            className="pointer-events-none fixed z-[1400] max-w-[280px] -translate-x-1/2 rounded-lg border border-white/10 bg-neutral-900 px-2.5 py-1.5 text-[11px] leading-4 text-neutral-200 shadow-xl shadow-black/40 auto-light:border-black/10 auto-light:bg-white auto-light:text-neutral-800"
             style={{
               left: Math.min(window.innerWidth - 150, Math.max(150, tip.x)),
               top: tip.y + 8,
             }}
           >
-            <p className="font-medium text-white">{tip.lines[0]}</p>
+            <p className="font-medium text-white auto-light:text-neutral-950">
+              {tip.lines[0]}
+            </p>
             {tip.lines.slice(1).map((l, k) => (
               <p
                 key={k}
                 className={cn(
                   k === tip.lines.length - 2
                     ? 'truncate text-neutral-500'
-                    : 'text-neutral-300',
+                    : 'text-neutral-300 auto-light:text-neutral-700',
                 )}
               >
                 {l}
@@ -411,7 +415,7 @@ export const DayTimeline = ({
         )}
 
       {/* The point under the pointer, or a key to the chart */}
-      <div className="flex min-h-[52px] items-center gap-3 border-t border-white/[0.06] px-4 py-2.5">
+      <div className="flex min-h-[52px] items-center gap-3 border-t border-white/[0.06] px-4 py-2.5 auto-light:border-black/[0.06]">
         {focused ? (
           <FocusedPoint
             point={focused}
@@ -435,26 +439,26 @@ export const DayTimeline = ({
               By bot
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-5 rounded-[3px] bg-violet-950 ring-1 ring-inset ring-violet-400/30" />
+              <span className="h-2.5 w-5 rounded-[3px] bg-violet-950 ring-1 ring-inset ring-violet-400/30 auto-light:bg-violet-100 auto-light:ring-violet-500/30" />
               Waiting for input
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-5 rounded-[3px] ring-1 ring-inset ring-white/40" />
+              <span className="h-2.5 w-5 rounded-[3px] ring-1 ring-inset ring-white/40 auto-light:ring-black/40" />
               Not done yet
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="size-2 rounded-full bg-amber-400" />
-              <span className="size-2 rounded-full bg-emerald-400" />
+              <span className="size-2 rounded-full bg-amber-400 auto-light:bg-amber-500" />
+              <span className="size-2 rounded-full bg-emerald-400 auto-light:bg-emerald-500" />
               An update (hover for it)
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="flex size-3.5 items-center justify-center rounded-full bg-sky-400 text-[11px] font-bold leading-none text-neutral-950">
+              <span className="flex size-3.5 items-center justify-center rounded-full bg-sky-400 text-[11px] font-bold leading-none text-neutral-950 auto-light:bg-sky-500 auto-light:text-white">
                 +
               </span>
               Written down during the day
             </span>
             {untimed > 0 && (
-              <span className="text-neutral-600">
+              <span className="text-neutral-600 auto-light:text-neutral-400">
                 {untimed} {untimed === 1 ? 'point has' : 'points have'} no times
               </span>
             )}
@@ -489,11 +493,11 @@ const FocusedPoint = ({
         style={{ backgroundColor: color }}
       />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[13px] text-neutral-100">
+        <p className="truncate text-[13px] text-neutral-100 auto-light:text-neutral-900">
           {point.byClaude && (
             <Icon
               name="smart_toy"
-              className="mr-1 align-[-2px] text-[14px] text-orange-300"
+              className="mr-1 align-[-2px] text-[14px] text-orange-300 auto-light:text-orange-700"
             />
           )}
           {point.text}
@@ -508,7 +512,7 @@ const FocusedPoint = ({
       </div>
       {t && (
         <div className="shrink-0 text-right">
-          <p className="text-xs font-semibold tabular-nums text-white">
+          <p className="text-xs font-semibold tabular-nums text-white auto-light:text-neutral-950">
             {formatMs(t.end - t.start)}
           </p>
           <p className="text-[10px] tabular-nums text-neutral-500">
