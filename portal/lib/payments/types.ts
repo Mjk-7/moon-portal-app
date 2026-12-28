@@ -9,6 +9,15 @@
  *               paid. Made a few weeks ahead from the profile.
  */
 
+import { LEGAL } from '@/lib/legal/info';
+
+/**
+ * Who every payslip and receipt is from. The Moon Devs pays everyone,
+ * whichever company on the portal they work in, so its name is on all of
+ * them and never the name of that company.
+ */
+export const PAYER_NAME = LEGAL.operator;
+
 /** How often someone is paid. Monthly is the default. */
 export type PayCycle = 'MONTHLY' | 'BIWEEKLY' | 'WEEKLY';
 
@@ -227,9 +236,24 @@ export interface ClaimView {
   createdAt: string;
 }
 
+/**
+ * Someone's money in three numbers, for the payments box on Home: every
+ * rupee is in one of them. Amounts in another currency are left out.
+ */
+export interface PaySummary {
+  currency: string;
+  /** Pay and approved claims with a pay date, not paid yet. */
+  incoming: { amount: number; count: number; nextOn: string | null };
+  /** Claims an owner has not answered yet. */
+  pending: { amount: number; count: number };
+  /** Paid to them since the financial year began (1 April). */
+  received: { amount: number; count: number; since: string };
+}
+
 /** Someone's own pay, on their page (/user?tab=pay). */
 export interface MyPayView {
   today: string;
+  summary: PaySummary;
   companies: Array<{
     companyId: string;
     companyName: string;
@@ -247,6 +271,16 @@ export interface MyPayView {
   bank: BankView | null;
   /** Payments to them, due and recent. */
   payments: Array<PaymentView & { companyName: string }>;
+}
+
+/** Every payment to someone, for their payment history (/payments/history). */
+export interface MyPayHistoryView {
+  today: string;
+  summary: PaySummary;
+  /** Paid ones newest first, after those still to be paid. */
+  payments: Array<PaymentView & { companyName: string }>;
+  claims: ClaimView[];
+  bank: BankView | null;
 }
 
 export interface PaymentsView {
@@ -338,3 +372,7 @@ export const slipTitle = (kind: PaymentKind): SlipTitle =>
   kind === 'SALARY' || kind === 'TRIAL' ? 'Payslip' : 'Payment receipt';
 
 export const slipUrl = (paymentId: string) => `/api/payments/${paymentId}/slip`;
+
+/** The same PDF, saved to the device instead of opened. */
+export const slipDownloadUrl = (paymentId: string) =>
+  `${slipUrl(paymentId)}?download=1`;

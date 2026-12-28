@@ -1,3 +1,4 @@
+import { fyStart } from '@/lib/budget/periods';
 import { db } from '@/lib/mongodb/db-client';
 import { MEMBER_STATUS } from '@/models/workspace';
 
@@ -10,16 +11,83 @@ import {
   rateOn,
   todayIst,
 } from './schedule';
-import { collections, type PaymentDoc, paymentView, slipNumber } from './store';
-import { type MyPayView, slipTitle, slipUrl } from './types';
+import {
+  type ClaimDoc,
+  collections,
+  type PaymentDoc,
+  paymentView,
+  slipNumber,
+} from './store';
+import {
+  type MyPayHistoryView,
+  type MyPayView,
+  type PaySummary,
+  slipTitle,
+  slipUrl,
+} from './types';
 
 /*
  * My pay (/user?tab=pay): what a person is paid in each company, what is
  * coming to them, their claims, and payments of the last year. Only their
- * own; amounts others are paid never show here.
+ * own; amounts others are paid never show here. The same numbers fill the
+ * payments box on Home, and /payments/history lists every payment ever made
+ * to them with its payslip.
  */
 
 const HISTORY_DAYS = 400;
+
+/** Due payments show (and count as incoming) this many days ahead. */
+const AHEAD_DAYS = 35;
+
+/** Every payment and claim of a payment history, at most. */
+const HISTORY_LIMIT = 1000;
+
+/**
+ * Incoming, pending and received (see PaySummary). `pays` must hold every
+ * due payment and those paid since 1 April; `unmade` is pay with a date
+ * that has no payment yet.
+ */
+function summaryOf(
+  today: string,
+  currency: string,
+  pays: PaymentDoc[],
+  asks: ClaimDoc[],
+  unmade: Array<{ dueOn: string; amount: number; currency: string }>,
+): PaySummary {
+  const until = addDays(today, AHEAD_DAYS);
+  const since = fyStart(today);
+  const coming = [
+    ...pays
+      .filter((p) => p.status === 'DUE' && p.dueOn <= until)
+      .map((p) => ({ dueOn: p.dueOn, amount: p.total, currency: p.currency })),
+    ...unmade.filter((p) => p.dueOn <= until),
+  ].filter((p) => p.currency === currency);
+  const waiting = asks.filter(
+    (c) => c.status === 'PENDING' && c.currency === currency,
+  );
+  const got = pays.filter(
+    (p) =>
+      p.status === 'PAID' &&
+      p.currency === currency &&
+      (p.paid?.on ?? p.dueOn) >= since,
+  );
+  const sum = (list: Array<{ amount: number }>) =>
+    list.reduce((n, p) => n + p.amount, 0);
+  return {
+    currency,
+    incoming: {
+      amount: sum(coming),
+      count: coming.length,
+      nextOn: coming.length ? coming.map((p) => p.dueOn).sort()[0] : null,
+    },
+    pending: { amount: sum(waiting), count: waiting.length },
+    received: {
+      amount: got.reduce((n, p) => n + p.total, 0),
+      count: got.length,
+      since,
+    },
+  };
+}
 
 function myPayment(p: PaymentDoc, companyName: string) {
   // Their own payments, without the owners' working log.
@@ -63,37 +131,46 @@ export async function myPayView(userId: string): Promise<MyPayView> {
   ]);
   const byCompany = new Map(mine.map((p) => [p.companyId, p]));
   const claimPayments = await paymentsOf(asks);
+  // Pay with a date that the daily job has not made a payment for yet.
+  const unmade: Array<{ dueOn: string; amount: number; currency: string }> = [];
+  const companyRows = work.map((c) => {
+    const profile = byCompany.get(c.id);
+    let pay: MyPayView['companies'][number]['pay'] = null;
+    if (profile?.paid && profile.rates.length) {
+      const period = nextPeriod(profile, today);
+      // The payment of that pay date, whatever became of it.
+      const made = period
+        ? pays.find((p) => p.key === `pay:${userId}:${period.start}`)
+        : undefined;
+      const amount = period
+        ? made?.status === 'DUE'
+          ? made.total
+          : payForPeriod(profile, period).amount
+        : 0;
+      if (period && !made)
+        unmade.push({
+          dueOn: period.dueOn,
+          amount,
+          currency: profile.currency,
+        });
+      pay = {
+        amount: rateOn(profile.rates, today),
+        currency: profile.currency,
+        cycle: profile.cycle,
+        payDay: profile.payDay,
+        next: period ? { dueOn: period.dueOn, amount } : null,
+      };
+    }
+    return { companyId: c.id, companyName: c.name, pay };
+  });
+  // The numbers are in the currency they are paid in; rupees otherwise.
+  const currency =
+    mine.find((p) => p.paid && p.rates.length)?.currency ?? 'INR';
 
   return {
     today,
-    companies: work.map((c) => {
-      const profile = byCompany.get(c.id);
-      let pay: MyPayView['companies'][number]['pay'] = null;
-      if (profile?.paid && profile.rates.length) {
-        const period = nextPeriod(profile, today);
-        const made = period
-          ? pays.find(
-              (p) =>
-                p.key === `pay:${userId}:${period.start}` && p.status === 'DUE',
-            )
-          : undefined;
-        pay = {
-          amount: rateOn(profile.rates, today),
-          currency: profile.currency,
-          cycle: profile.cycle,
-          payDay: profile.payDay,
-          next: period
-            ? {
-                dueOn: period.dueOn,
-                amount: made
-                  ? made.total
-                  : payForPeriod(profile, period).amount,
-              }
-            : null,
-        };
-      }
-      return { companyId: c.id, companyName: c.name, pay };
-    }),
+    summary: summaryOf(today, currency, pays, asks, unmade),
+    companies: companyRows,
     bank: bankView(bank),
     claims: asks.map((c) => ({
       ...claimView(c, claimPayments),
@@ -101,8 +178,69 @@ export async function myPayView(userId: string): Promise<MyPayView> {
     })),
     payments: pays
       // Due ones only once they are close; paid ones as they were.
-      .filter((p) => p.status !== 'DUE' || p.dueOn <= addDays(today, 35))
+      .filter(
+        (p) => p.status !== 'DUE' || p.dueOn <= addDays(today, AHEAD_DAYS),
+      )
       .map((p) => myPayment(p, names.get(p.companyId) ?? '')),
+  };
+}
+
+/**
+ * Payment history (/payments/history): every payment ever made to the
+ * person, in any company they were paid by, with their claims. Those still
+ * to be paid come first, then the paid ones, newest first.
+ */
+export async function myPayHistory(userId: string): Promise<MyPayHistoryView> {
+  const [view, { payments, claims }] = await Promise.all([
+    myPayView(userId),
+    collections(),
+  ]);
+  const until = addDays(view.today, AHEAD_DAYS);
+  const [pays, asks] = await Promise.all([
+    payments
+      .find({
+        userId,
+        $or: [{ status: { $ne: 'DUE' } }, { dueOn: { $lte: until } }],
+      })
+      .sort({ dueOn: -1 })
+      .limit(HISTORY_LIMIT)
+      .toArray(),
+    claims
+      .find({ userId })
+      .sort({ createdAt: -1 })
+      .limit(HISTORY_LIMIT)
+      .toArray(),
+  ]);
+  // A company they have left still shows by name on what it paid them.
+  const ids = Array.from(
+    new Set([...pays, ...asks].map((d) => d.companyId).filter(Boolean)),
+  );
+  const companies = ids.length
+    ? await db.company.findMany({ where: { id: { in: ids } } })
+    : [];
+  const names = new Map<string, string>(
+    (companies as any[]).map((c) => [c.id, c.name]),
+  );
+  const claimPayments = await paymentsOf(asks);
+  const when = (p: PaymentDoc) => p.paid?.on ?? p.dueOn;
+  const due = pays
+    .filter((p) => p.status === 'DUE')
+    .sort((a, b) => a.dueOn.localeCompare(b.dueOn));
+  const done = pays
+    .filter((p) => p.status !== 'DUE')
+    .sort((a, b) => when(b).localeCompare(when(a)));
+
+  return {
+    today: view.today,
+    summary: view.summary,
+    payments: [...due, ...done].map((p) =>
+      myPayment(p, names.get(p.companyId) ?? ''),
+    ),
+    claims: asks.map((c) => ({
+      ...claimView(c, claimPayments),
+      companyName: names.get(c.companyId) ?? '',
+    })),
+    bank: view.bank,
   };
 }
 

@@ -1,14 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
-import { longDay, mondayOnOrAfter, shortDay } from '@/lib/payments/schedule';
+import { longDay, shortDay } from '@/lib/payments/schedule';
 import {
   type BankDetails,
   type BankView,
   CLAIM_KIND_LABEL,
-  type ClaimKind,
   type ClaimView,
   CYCLE_PER,
   formatAmount,
@@ -25,20 +24,18 @@ import { billUrl, ClaimStatusPill } from '../Admin/Payments/ClaimsList';
 import {
   AdminButton,
   AdminModal,
-  DateInput,
   EmptyState,
   Field,
   Icon,
   IconAction,
-  NativeSelect,
   Panel,
   PanelHeader,
   Pill,
-  Segmented,
   SkeletonRows,
   TextInput,
 } from '../Admin/shared/AdminUI';
 import { errorText } from '../Admin/Workspace/shared';
+import { ClaimDialog } from '../Payments/ClaimDialog';
 
 /*
  * My pay (/user?tab=pay): what you are paid in each company and when, the
@@ -290,8 +287,9 @@ export const MyPayPanel = () => {
       )}
 
       {asking && (
-        <AskDialog
-          data={data}
+        <ClaimDialog
+          companies={data.companies}
+          today={data.today}
           onClose={() => setAsking(false)}
           onDone={(next) => {
             setData(next);
@@ -300,203 +298,6 @@ export const MyPayPanel = () => {
         />
       )}
     </div>
-  );
-};
-
-/* ------------------------------ ask to be paid ---------------------------- */
-
-const BILL_ACCEPT =
-  'image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf';
-const typeOf = (f: File) => {
-  if (f.type) return f.type;
-  const ext = f.name.split('.').pop()?.toLowerCase();
-  return ext === 'heic' || ext === 'heif' ? `image/${ext}` : '';
-};
-
-const AskDialog = ({
-  data,
-  onClose,
-  onDone,
-}: {
-  data: MyPayView;
-  onClose: () => void;
-  onDone: (view: MyPayView) => void;
-}) => {
-  const [companyId, setCompanyId] = useState(
-    data.companies[0]?.companyId ?? '',
-  );
-  const [kind, setKind] = useState<ClaimKind>('REIMBURSEMENT');
-  const [title, setTitle] = useState('');
-  const [amount, setAmount] = useState('');
-  const [spentOn, setSpentOn] = useState('');
-  const [note, setNote] = useState('');
-  const [file, setFile] = useState<File | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
-  const fileInput = useRef<HTMLInputElement>(null);
-  const monday = mondayOnOrAfter(data.today);
-  const ready =
-    !!companyId &&
-    !!title.trim() &&
-    Number(amount) > 0 &&
-    (kind === 'OTHER' || !!file);
-
-  const send = async () => {
-    try {
-      let bill = null;
-      if (file) {
-        setBusy('Uploading the bill…');
-        const type = typeOf(file);
-        const up = await PortalSdk.postData('/api/me/pay/upload', {
-          companyId,
-          fileName: file.name,
-          fileType: type,
-          size: file.size,
-        });
-        const put = await fetch(up.data.url, {
-          method: 'PUT',
-          headers: up.data.headers,
-          body: file,
-        });
-        if (!put.ok) throw new Error('The bill did not upload. Try again.');
-        bill = { key: up.data.key, name: file.name, type, size: file.size };
-      }
-      setBusy('Sending…');
-      const res = await PortalSdk.postData('/api/me/pay', {
-        companyId,
-        kind,
-        title,
-        amount: Number(amount),
-        spentOn: spentOn || null,
-        note,
-        bill,
-      });
-      toast.success('Sent. The owners have been told.');
-      onDone(res?.data);
-    } catch (err) {
-      toast.error(errorText(err));
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  return (
-    <AdminModal
-      open
-      onOpenChange={(open) => !open && onClose()}
-      size="sm"
-      icon="receipt_long"
-      title="Ask for a payment"
-      description={`If an owner approves it by ${longDay(monday)}, it is paid that day.`}
-      footer={
-        <>
-          <AdminButton tone="ghost" size="sm" onClick={onClose}>
-            Cancel
-          </AdminButton>
-          <AdminButton
-            tone="primary"
-            size="sm"
-            icon="send"
-            disabled={!ready}
-            loading={!!busy}
-            onClick={send}
-          >
-            {busy ?? 'Send'}
-          </AdminButton>
-        </>
-      }
-    >
-      <div className="flex flex-col gap-4">
-        {data.companies.length > 1 && (
-          <Field label="Company">
-            <NativeSelect
-              value={companyId}
-              onChange={(e) => setCompanyId(e.target.value)}
-            >
-              {data.companies.map((c) => (
-                <option key={c.companyId} value={c.companyId}>
-                  {c.companyName}
-                </option>
-              ))}
-            </NativeSelect>
-          </Field>
-        )}
-        <Segmented<ClaimKind>
-          value={kind}
-          onChange={setKind}
-          options={[
-            {
-              value: 'REIMBURSEMENT',
-              label: 'Pay me back',
-              icon: 'receipt',
-            },
-            { value: 'OTHER', label: 'Something else', icon: 'payments' },
-          ]}
-        />
-        <Field label="What for">
-          <TextInput
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder={
-              kind === 'REIMBURSEMENT'
-                ? 'e.g. Taxi to the client office'
-                : 'e.g. Weekend release work'
-            }
-          />
-        </Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Amount (₹)">
-            <TextInput
-              type="number"
-              inputMode="numeric"
-              min={1}
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder="850"
-            />
-          </Field>
-          <Field label="Spent on">
-            <DateInput
-              value={spentOn}
-              max={data.today}
-              onChange={(e) => setSpentOn(e.target.value)}
-            />
-          </Field>
-        </div>
-        <Field
-          label="Bill"
-          hint={
-            kind === 'REIMBURSEMENT'
-              ? 'A photo or PDF of the bill or receipt, under 10 MB.'
-              : 'Optional.'
-          }
-        >
-          <input
-            ref={fileInput}
-            type="file"
-            accept={BILL_ACCEPT}
-            className="hidden"
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-          />
-          <button
-            type="button"
-            onClick={() => fileInput.current?.click()}
-            className="flex w-full items-center gap-2 rounded-xl border border-dashed border-white/15 p-3 text-left text-sm text-neutral-300 transition-colors hover:border-white/30 hover:bg-white/[0.03]"
-          >
-            <Icon
-              name={file ? 'description' : 'add_a_photo'}
-              className="text-[20px] text-neutral-400"
-            />
-            <span className="min-w-0 flex-1 truncate">
-              {file ? file.name : 'Add a photo or PDF'}
-            </span>
-            {file && <span className="text-xs text-neutral-500">Change</span>}
-          </button>
-        </Field>
-        <Field label="Note" hint="Optional: anything the owner should know.">
-          <TextInput value={note} onChange={(e) => setNote(e.target.value)} />
-        </Field>
-      </div>
-    </AdminModal>
   );
 };
 

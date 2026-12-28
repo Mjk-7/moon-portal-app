@@ -23,6 +23,8 @@ export enum APP_ROUTES {
   user = '/user',
   /** Your documents: signed, waiting for you, and your saved signature. */
   myDocuments = '/user?tab=documents',
+  /** Every payment made to you, with its payslip, and your claims. */
+  paymentHistory = '/payments/history',
 }
 
 export enum LOCAL_STORAGE {

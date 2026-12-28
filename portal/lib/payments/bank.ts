@@ -58,6 +58,32 @@ export function parseBank(raw: unknown): {
 
 export const hasBank = (b: BankDetails) => BANK_FIELDS.some((k) => !!b[k]);
 
+/**
+ * Reads only a UPI ID (the payments box on Home and the phone ask for
+ * nothing else) and answers the person's details with it set; the rest
+ * stays as it was. Blank takes the UPI ID away.
+ */
+export async function parseUpi(
+  userId: string,
+  raw: unknown,
+): Promise<{ bank: BankDetails; error: string | null }> {
+  const upi = asText(raw, 80)?.replace(/\s+/g, '') ?? null;
+  const { banks } = await collections();
+  const before = bankView(await banks.findOne({ _id: userId }));
+  const bank: BankDetails = {
+    pan: before?.pan ?? null,
+    accountName: before?.accountName ?? null,
+    accountNumber: before?.accountNumber ?? null,
+    ifsc: before?.ifsc ?? null,
+    bankName: before?.bankName ?? null,
+    upi,
+  };
+  return {
+    bank,
+    error: upi && !UPI.test(upi) ? 'A UPI ID looks like name@okhdfc.' : null,
+  };
+}
+
 /** Saves someone's details; `actor` is null for the onboarding form. */
 export async function saveBank(
   userId: string,
