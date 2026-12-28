@@ -3,7 +3,8 @@
 #
 # Sends this computer's Claude Code usage to your company's Portal, so the
 # people who pay for Claude can see how it is used. It reads:
-#   - which Claude account is signed in here (claude auth status)
+#   - which Claude account is signed in here (claude auth status, or the
+#     account the Claude desktop app signed this session in with)
 #   - tokens per half hour and model, from Claude Code's own session files:
 #     numbers only, never prompts, replies, file names or folders
 #   - the session and weekly limit percentages the Portal status line saved
@@ -229,8 +230,10 @@ if have claude; then
 fi
 OAUTH=
 if [ -f "$CLAUDE_JSON" ]; then
+  # Objects inside it are dropped first, so it ends at its own "}".
   OAUTH=$(tr -d '\n\r' <"$CLAUDE_JSON" |
-    sed -n 's/.*"oauthAccount"[[:space:]]*:[[:space:]]*{\([^}]*\)}.*/\1/p')
+    sed -n 's/.*"oauthAccount"[[:space:]]*:[[:space:]]*{//p' |
+    sed -e 's/{[^{}]*}/0/g' -e 's/{[^{}]*}/0/g' -e 's/}.*//')
 fi
 LOGGED_IN=0
 case "$AUTH" in *'"loggedIn"'*true*) LOGGED_IN=1 ;; esac
@@ -241,16 +244,39 @@ EMAIL=$(jstr "$AUTH" email)
 ORG_ID=$(jstr "$AUTH" orgId)
 ORG_NAME=$(jstr "$AUTH" orgName)
 UUID=
-# The saved sign-in fills what the command left out, for a claude.ai login.
-case "$METHOD" in
-  '' | claude.ai | oauth_token)
-    UUID=$(jstr "$OAUTH" accountUuid)
+# A session the Claude desktop app (or another host) started is signed in by
+# that app, which passes the account to it. `claude` in that session's shell
+# has no login of its own: it answers "none", or names an API key the
+# folder's settings point at. The usage is that account's.
+HOST_UUID=$(printf '%s' "$CLAUDE_CODE_ACCOUNT_UUID" | tr -cd 'A-Za-z0-9-')
+case "$METHOD" in claude.ai | oauth_token) HOST_UUID= ;; esac
+if [ -n "$HOST_UUID" ]; then
+  METHOD=claude.ai
+  LOGGED_IN=1
+  UUID=$HOST_UUID
+  EMAIL=$(printf '%s' "$CLAUDE_CODE_USER_EMAIL" | tr -cd 'A-Za-z0-9@._+-')
+  ORG_ID=$(printf '%s' "$CLAUDE_CODE_ORGANIZATION_UUID" | tr -cd 'A-Za-z0-9-')
+  ORG_NAME=
+  PLAN=
+  # The saved sign-in adds the rest when it is this same account.
+  if [ "$(jstr "$OAUTH" accountUuid)" = "$UUID" ]; then
     [ -n "$EMAIL" ] || EMAIL=$(jstr "$OAUTH" emailAddress)
     [ -n "$ORG_ID" ] || ORG_ID=$(jstr "$OAUTH" organizationUuid)
-    [ -n "$ORG_NAME" ] || ORG_NAME=$(jstr "$OAUTH" organizationName)
-    [ -n "$UUID" ] || UUID=$(printf '%s' "$CLAUDE_CODE_ACCOUNT_UUID" | tr -cd 'A-Za-z0-9-')
-    ;;
-esac
+    ORG_NAME=$(jstr "$OAUTH" organizationName)
+    PLAN=$(jstr "$OAUTH" organizationType)
+  fi
+else
+  # The saved sign-in fills what the command left out, for a claude.ai login.
+  case "$METHOD" in
+    '' | claude.ai | oauth_token)
+      UUID=$(jstr "$OAUTH" accountUuid)
+      [ -n "$EMAIL" ] || EMAIL=$(jstr "$OAUTH" emailAddress)
+      [ -n "$ORG_ID" ] || ORG_ID=$(jstr "$OAUTH" organizationUuid)
+      [ -n "$ORG_NAME" ] || ORG_NAME=$(jstr "$OAUTH" organizationName)
+      [ -n "$UUID" ] || UUID=$(printf '%s' "$CLAUDE_CODE_ACCOUNT_UUID" | tr -cd 'A-Za-z0-9-')
+      ;;
+  esac
+fi
 ACCOUNT=${UUID:-${EMAIL:-none}}
 
 if [ ! -s "$PORTAL_DIR/device-id" ]; then

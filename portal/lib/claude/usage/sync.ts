@@ -3,7 +3,7 @@ import { db } from '@/lib/mongodb/db-client';
 import type { ApiToken } from '@/models/connections';
 
 import { ingestUsage } from './store';
-import type { UsagePayload } from './types';
+import { isApiKey, type UsagePayload } from './types';
 
 /*
  * When a Claude is asked to sync its usage, and how its upload is let in.
@@ -220,7 +220,7 @@ export async function receiveUsage(
 
   const who =
     result.account.email ??
-    (result.account.authMethod?.includes('api') ? 'an API key' : 'this Claude');
+    (isApiKey(result.account.authMethod) ? 'an API key' : 'this Claude');
   const bars =
     result.readings > 0
       ? ''

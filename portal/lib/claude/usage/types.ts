@@ -53,6 +53,13 @@ export type LimitReading = [
 /** Who pays for a Claude account: a company, the person, or not said yet. */
 export const PERSONAL_SPONSOR = 'personal';
 
+/**
+ * Whether a sign-in (Claude Code's `authMethod`) is an API key. "none", or
+ * nothing, is a computer whose sign-in could not be told: not an API key.
+ */
+export const isApiKey = (authMethod: string | null | undefined) =>
+  !!authMethod && authMethod.toLowerCase().includes('api');
+
 export interface UsageDevice {
   id: string;
   name: string;

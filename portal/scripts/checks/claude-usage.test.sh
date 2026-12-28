@@ -33,6 +33,9 @@ cat >"$BIN/claude" <<'EOF'
 #!/bin/sh
 [ "$1 $2" = "auth status" ] || exit 2
 [ -f "$HOME/signed-out" ] && { echo '{"loggedIn": false, "authMethod": "none", "apiProvider": "firstParty"}'; exit 1; }
+# In a session the desktop app started, `claude` has no login of its own.
+[ -f "$HOME/hosted" ] && { echo '{"loggedIn": true, "authMethod": "none", "apiProvider": "firstParty", "apiKeySource": "apiKeyHelper"}'; exit 0; }
+[ -f "$HOME/api-key" ] && { echo '{"loggedIn": true, "authMethod": "api_key_helper", "apiProvider": "firstParty", "apiKeySource": "apiKeyHelper"}'; exit 0; }
 cat <<JSON
 {
   "loggedIn": true,
@@ -47,7 +50,8 @@ JSON
 EOF
 chmod +x "$BIN/awk" "$BIN/claude"
 export HOME="$T/home" PATH="$BIN:$PATH"
-unset CLAUDE_CONFIG_DIR PORTAL_HOME PORTAL_USAGE_UPDATED CLAUDE_CODE_ACCOUNT_UUID
+unset CLAUDE_CONFIG_DIR PORTAL_HOME PORTAL_USAGE_UPDATED
+unset CLAUDE_CODE_ACCOUNT_UUID CLAUDE_CODE_USER_EMAIL CLAUDE_CODE_ORGANIZATION_UUID
 
 # The stand-in Portal: serves the scripts, keeps what is posted.
 node -e '
@@ -115,7 +119,8 @@ node -e '
     line("msg_4", "claude-haiku-5-5", u(1, 50, 0, 100), 29.8, "s-a") + "\n");
   fs.writeFileSync(path.join(home, ".claude.json"), JSON.stringify({ numStartups: 4,
     oauthAccount: { accountUuid: "uuid-1", emailAddress: "saved@example.com",
-      organizationUuid: "org-saved", organizationName: "Saved" }, projects: {} }, null, 2));
+      organizationUuid: "org-saved", ccOnboardingFlags: {}, organizationType: "claude_max",
+      organizationName: "Saved" }, projects: {} }, null, 2));
 ' "$HOME"
 
 echo "awk: $AWK ($("$BIN/awk" --version 2>/dev/null | head -1 || true)), sh: $RUN"
@@ -177,6 +182,38 @@ OUT=$($RUN "$HOME/.portal/claude-usage.sh" --portal "http://localhost:1" --code 
 check "Portal unreachable is reported, not fatal" '[ $? -eq 0 ] && case "$OUT" in *"could not be reached"*) true ;; *) false ;; esac'
 OUT=$($RUN "$HOME/.portal/claude-usage.sh" --show)
 check "--show prints and sends nothing" 'case "$OUT" in "{\"v\":1,\"status\":\"ok\""*) [ ! -f "$T/got/post-4.json" ] ;; *) false ;; esac'
+
+# A session the Claude desktop app started: the app signs it in and passes
+# the account, while `claude` in its shell says "none".
+account_is() { # name, the account as JSON; reads $OUT
+  if printf '%s' "$OUT" | node -e '
+    const p = JSON.parse(require("fs").readFileSync(0, "utf8"));
+    process.exit(JSON.stringify(p.account) === JSON.stringify(JSON.parse(process.argv[1])) ? 0 : 1);
+  ' "$2"; then ok "$1"; else bad "$1: $(printf '%s' "$OUT" | sed 's/.*"account":\({[^}]*}\).*/\1/')"; fi
+}
+echo "sessions a host signs in"
+touch "$HOME/hosted"
+OUT=$(CLAUDE_CODE_ACCOUNT_UUID=uuid-1 $RUN "$HOME/.portal/claude-usage.sh" --show)
+account_is "desktop app session: the saved sign-in of that account" \
+  '{"uuid":"uuid-1","email":"saved@example.com","orgId":"org-saved","orgName":"Saved","plan":"claude_max","authMethod":"claude.ai","provider":"firstParty"}'
+OUT=$(CLAUDE_CODE_ACCOUNT_UUID=uuid-9 CLAUDE_CODE_USER_EMAIL=host@example.com CLAUDE_CODE_ORGANIZATION_UUID=org-9 \
+  $RUN "$HOME/.portal/claude-usage.sh" --show)
+account_is "another account than the saved one: only what the app passed" \
+  '{"uuid":"uuid-9","email":"host@example.com","orgId":"org-9","orgName":"","plan":"","authMethod":"claude.ai","provider":"firstParty"}'
+OUT=$(CLAUDE_CODE_ACCOUNT_UUID='uuid-1"x' CLAUDE_CODE_USER_EMAIL='a"b@example.com' $RUN "$HOME/.portal/claude-usage.sh" --show)
+check "what the app passed cannot break the JSON" 'printf "%s" "$OUT" | node -e "JSON.parse(require(\"fs\").readFileSync(0, \"utf8\"))"'
+OUT=$($RUN "$HOME/.portal/claude-usage.sh" --show)
+account_is "no host: \"none\" stays no account" \
+  '{"uuid":"","email":"","orgId":"","orgName":"","plan":"","authMethod":"none","provider":"firstParty"}'
+rm "$HOME/hosted"
+touch "$HOME/api-key"
+OUT=$($RUN "$HOME/.portal/claude-usage.sh" --show)
+account_is "an API key in a terminal stays an API key" \
+  '{"uuid":"","email":"","orgId":"","orgName":"","plan":"","authMethod":"api_key_helper","provider":"firstParty"}'
+rm "$HOME/api-key"
+OUT=$($RUN "$HOME/.portal/claude-usage.sh" --show)
+account_is "a claude.ai login is as before" \
+  '{"uuid":"uuid-1","email":"dev@example.com","orgId":"org-1","orgName":"Acme \"Labs\"","plan":"max","authMethod":"claude.ai","provider":"firstParty"}'
 
 # An older copy of the script replaces itself, then carries on.
 sed 's/^# Sends this computer/# OLD Sends this computer/' "$SRC/usage.sh" >"$HOME/.portal/claude-usage.sh"
