@@ -1,5 +1,6 @@
 import type { TaskMove } from '@/lib/daywork/server';
 import {
+  botMayReopen,
   CLOSED_STATUSES,
   createDayTask,
   isFailed,
@@ -195,7 +196,7 @@ function placeOf(task: Task, c: LinkCandidates): PlaceInput | null {
  * The open task that carries on a closed one: one already made for it
  * (following it, or a task that follows one that follows it), or a new
  * task with the same name and "(continued)", in the same place, made by
- * Claude. A closed task is never opened again by a bot (isLocked).
+ * Claude. A task the person closed is never opened again by a bot (isLocked).
  */
 async function followOn(
   user: SessionUser,
@@ -358,11 +359,15 @@ export async function logWork(
       made += 1;
     }
 
-    // Closed (done, failed or archived) by the person or before: locked.
-    // Saying it is closed again changes nothing; any other work goes on a
-    // task that carries it on, and the closed one stays as it is.
+    // Closed (done, failed or archived) by the person, or by a bot over a
+    // day ago: locked. Saying it is closed again changes nothing; any other
+    // work goes on a task that carries it on, and the closed one stays as
+    // it is. Closed by a bot under a day ago, the point goes on it as usual
+    // and can open it again.
     let continued = '';
-    if (!created && !justClosed && isLocked(task)) {
+    const botOpens =
+      !created && !justClosed && (await botMayReopen(task, 'claude'));
+    if (!created && !justClosed && !botOpens && isLocked(task)) {
       if (point.status === closingStatus(task) && !point.note?.trim()) {
         logged.push({
           ...taskView(task, candidates),
@@ -409,8 +414,9 @@ export async function logWork(
       by: point.byPerson ? 'person' : 'claude',
       note,
       date,
-      // Closed just now by this same point: its done is still logged.
-      reopen: justClosed,
+      // Closed just now by this same point (its done is still logged), or
+      // closed by a bot under a day ago.
+      reopen: justClosed || botOpens,
     });
     logged.push({
       ...taskView(task, candidates),
@@ -486,13 +492,17 @@ export async function tidyTasks(
   const theirs = day.tasks.filter((t) => t.madeBy && t.madeBy !== 'person');
   const find = (ref: string) =>
     theirs.find((t) => t.id === ref.trim() || same(t.title, ref));
+  // Closed by the person (or by a bot over a day ago): locked, so its
+  // points stay and it is not archived.
+  const locked = new Set<string>();
+  for (const t of theirs)
+    if (isLocked(t) && !(await botMayReopen(t, 'claude'))) locked.add(t.id);
   const claimed = new Map<string, number>();
   const unknown: string[] = [];
   const claim = (ref: string, owner: number) => {
     const task = find(ref);
     if (!task) return unknown.push(ref);
-    // Closed: locked, so its points stay and it is not archived.
-    if (isLocked(task))
+    if (locked.has(task.id))
       throw new ToolError(
         `"${task.title}" is ${lockedWord(task)}, so it cannot be tidied. Only the person can change it.`,
       );

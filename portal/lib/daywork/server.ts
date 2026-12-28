@@ -34,15 +34,49 @@ export const CLOSED_STATUSES: string[] = [
 ];
 
 /**
- * Closed (done, failed, archived or let go): locked. Nothing automatic can
- * change its status or log under it any more: not Claude (log_work and the
- * task tools), a bot, a feature or a phone's stale offline queue. Only the
- * person opens it again, by changing its status in the app
- * (`moveTask(..., { reopen: true })`). Work logged on it afterwards goes on
- * a new task that follows it (lib/mcp/daywork.ts).
+ * Closed (done, failed, archived or let go): locked. Closed by the person,
+ * nothing automatic can change its status or log under it any more: not
+ * Claude (log_work and the task tools), a bot, a feature or a phone's stale
+ * offline queue. Only the person opens it again, by changing its status in
+ * the app (`moveTask(..., { reopen: true })`), and work logged on it
+ * afterwards goes on a new task that follows it (lib/mcp/daywork.ts).
+ * Closed by a bot, a bot may still open it again within BOT_REOPEN_MS of
+ * closing it (botMayReopen); after that it is locked the same way.
  */
 export const isLocked = (task: Pick<Task, 'status'>) =>
   CLOSED_STATUSES.includes(task.status);
+
+/** How long a bot may open again a task a bot closed: one day. */
+export const BOT_REOPEN_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Who closed a closed task: `person`, or the bot (`claude`, `meet`,
+ * `payments`, ...). Tasks closed before this was kept go by the latest
+ * point on them, and count as the person's when nothing says otherwise.
+ */
+export async function closedByOf(task: Task): Promise<string> {
+  if (task.closedBy) return task.closedBy;
+  const last: WorkPoint | null = await db.workPoint.findFirst({
+    where:
+      task.status === TASK_STATUS.ARCHIVED
+        ? { taskId: task.id }
+        : { taskId: task.id, status: { notIn: [null] } },
+    orderBy: { at: 'desc' },
+  });
+  return last?.by || 'person';
+}
+
+/**
+ * A bot (`by`) may change this closed task: a bot closed it, under a day
+ * ago. Done, failed and archived go by the same rule.
+ */
+export async function botMayReopen(task: Task, by: string = 'claude') {
+  if (!isLocked(task) || by === 'person') return false;
+  const closed = Date.parse(String(closedAtOf(task) ?? ''));
+  if (!Number.isFinite(closed) || Date.now() - closed > BOT_REOPEN_MS)
+    return false;
+  return (await closedByOf(task)) !== 'person';
+}
 
 /** When a closed task was closed (older tasks: finished or last changed). */
 export const closedAtOf = (
@@ -65,7 +99,7 @@ export const madeBeforeClosed = (task: Task, madeAt: unknown) => {
 export class TaskLockedError extends Error {
   constructor(public task: Task) {
     super(
-      `"${task.title}" is ${lockedWord(task)}, so it is locked: only the person can open it again, from the app. Log new work on a new task.`,
+      `"${task.title}" is ${lockedWord(task)}, so it is locked: only the person can open it again, from the app (a bot only within a day of a bot closing it). Log new work on a new task.`,
     );
     this.name = 'TaskLockedError';
   }
@@ -193,14 +227,16 @@ export async function moveTask(
     /**
      * Lets a closed task change: only for the person's own change in the
      * app, or a feature opening a task it closed itself. Without it a
-     * closed task throws TaskLockedError (see isLocked).
+     * closed task throws TaskLockedError (see isLocked), unless a bot
+     * (`by`) closed it under a day ago and a bot is changing it.
      */
     reopen?: boolean;
   },
 ): Promise<Task> {
-  if (isLocked(task) && !options.reopen) throw new TaskLockedError(task);
   const { userId } = options;
   const by = options.by ?? 'person';
+  if (isLocked(task) && !options.reopen && !(await botMayReopen(task, by)))
+    throw new TaskLockedError(task);
   const date = options.date ?? (await todayOf(userId));
   const at = nowIso();
   const data: Partial<Task> = { updatedAt: at, flag: null };
@@ -271,10 +307,17 @@ export async function moveTask(
   // When it was closed: a change made before then (a phone's offline
   // queue) cannot open it again (madeBeforeClosed).
   const closes = CLOSED_STATUSES.includes(data.status ?? task.status);
+  const stillClosed = closes && data.status === task.status;
   data.closedAt = closes
-    ? data.status === task.status && task.closedAt
+    ? stillClosed && task.closedAt
       ? task.closedAt
       : at
+    : null;
+  // Who closed it: a bot may open again only what a bot closed.
+  data.closedBy = closes
+    ? stillClosed && task.closedBy
+      ? task.closedBy
+      : by
     : null;
   let updated: Task = await db.task.update({ where: { id: task.id }, data });
   // Linking a goal and counting points come after the move is saved and
