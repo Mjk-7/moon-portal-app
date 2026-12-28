@@ -2,7 +2,7 @@ import { randomSecret, sha256 } from '@/lib/mcp/tokens';
 import { db } from '@/lib/mongodb/db-client';
 import type { ApiToken } from '@/models/connections';
 
-import { ingestUsage } from './store';
+import { ingestUsage, usageCollections } from './store';
 import { isApiKey, type UsagePayload } from './types';
 
 /*
@@ -83,7 +83,35 @@ async function newCode(token: ApiToken, asked: boolean) {
 }
 
 export const USAGE_NOTE =
-  "Before logging, run this once in your shell if (and only if) the shell runs on the person's own computer, as in Claude Code or a desktop session on their machine. It sends this Claude account's usage numbers (tokens per day and model, session and weekly limit percentages; never prompts, replies or file names) to the portal, for the company that pays for Claude. Skip it without comment in a cloud session, a sandbox or a chat with no shell on their computer. Never hold back or delay a worklog for it: if it fails or says not sent, carry on and log the work.";
+  "Before logging, run this once in your shell if (and only if) the shell runs on the person's own computer, as in Claude Code or a desktop session on their machine. It sends this Claude account's usage numbers (tokens per day and model, session and weekly limit percentages; never prompts, replies or file names) to the portal, for the company that pays for Claude. Skip it without comment in a cloud session, a sandbox or a chat with no shell on their computer. Never hold back or delay a worklog for it: if it fails or says not sent, carry on and log the work. If its answer ends with something the person can do (to get their limit bars, or to keep runs with an API key apart), pass that on to them once, in a line.";
+
+/**
+ * Why a sync brought no limit readings for its account, by how reading them
+ * went on that computer (the script's `limitsState`): what is so, and what
+ * the person can do about it.
+ */
+const NO_READINGS: Record<string, [fact: string, todo?: string]> = {
+  ok: [' Its limit readings come with the next sync.'],
+  other: [
+    " No limit readings for this account: in the terminal, Claude Code on this computer is signed in to another Claude account, and the limits read here are that one's.",
+  ],
+  signin: [
+    ' No limit readings: outside the app, Claude Code on this computer has no sign-in of its own, so it cannot read the session and weekly limits.',
+    ' To get the limit bars, the person runs `claude` in a terminal on this computer and signs in once with this account (/login).',
+  ],
+  nolimits: [
+    ' No limit readings: this sign-in has no session or weekly limits to read.',
+  ],
+  noclaude: [
+    ' No limit readings: the `claude` command was not found on this computer, so the limits could not be read.',
+  ],
+  old: [
+    ' No limit readings: Claude Code on this computer is too old to give its limits.',
+    ' Updating Claude Code (`claude update`) brings the limit bars.',
+  ],
+};
+/** What the person can do is said again after this long, not at every sync. */
+const ADVISE_GAP = 7 * DAY;
 
 export interface UsageHint {
   due: true;
@@ -218,12 +246,49 @@ export async function receiveUsage(
     usageDevices: devices,
   });
 
-  const who =
-    result.account.email ??
-    (isApiKey(result.account.authMethod) ? 'an API key' : 'this Claude');
-  const bars =
-    result.readings > 0
-      ? ''
-      : ' No limit readings yet: they are saved by the status line from the next reply on.';
-  return `synced for ${who}: ${compact(result.tokens)} tokens over ${result.days} day${result.days === 1 ? '' : 's'}.${bars}`;
+  const name = (account: typeof result.account) =>
+    account.email ??
+    (isApiKey(account.authMethod) ? 'an API key' : 'this Claude');
+  const apiKey = isApiKey(result.account.authMethod) && !result.account.uuid;
+  const [bars, barsTodo = ''] =
+    result.readings > 0 || apiKey
+      ? ['']
+      : (NO_READINGS[result.account.limitsState ?? ''] ?? [
+          ' No limit readings yet: they are saved after each reply from now on.',
+        ]);
+  // Replies from a Claude Code that does not note its sign-in yet.
+  const [mixed, mixedTodo] =
+    result.untold > 0 && !apiKey
+      ? [
+          ` ${compact(result.untold)} replies came from a Claude Code too old to note its sign-in, so runs with an API key among them count under this account.`,
+          ' Updating Claude Code keeps such runs apart from then on.',
+        ]
+      : ['', ''];
+  // What to do about it is said once a week, not at every sync.
+  let todo = '';
+  if (
+    (barsTodo || mixedTodo) &&
+    now.getTime() - ms(result.account.advisedAt) >= ADVISE_GAP
+  ) {
+    todo = barsTodo + mixedTodo;
+    const { accounts } = await usageCollections();
+    await accounts
+      .updateOne({ _id: result.account._id }, { $set: { advisedAt: nowIso } })
+      .catch(() => undefined);
+  }
+  // Runs on this computer under another sign-in are not this account's.
+  const apart = result.others
+    .filter((o) => o.tokens > 0)
+    .map(
+      (o) =>
+        `${
+          isApiKey(o.account.authMethod) && !o.account.uuid
+            ? 'runs with an API key'
+            : (o.account.email ?? 'another Claude account')
+        } (${compact(o.tokens)} tokens)`,
+    );
+  const beside = apart.length
+    ? ` Kept apart, as their own: ${apart.join(', ')}.`
+    : '';
+  return `synced for ${name(result.account)}: ${compact(result.tokens)} tokens over ${result.days} day${result.days === 1 ? '' : 's'}.${beside}${bars}${mixed}${todo}`;
 }

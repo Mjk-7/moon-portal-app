@@ -38,6 +38,7 @@ import {
   SUBTLE,
   TEXT,
   Tile,
+  untoldNote,
   usd,
   WeekBarView,
 } from '../ClaudeUsage/usageUI';
@@ -447,6 +448,12 @@ const AccountCard = ({
             </p>
           )}
           <Limits account={account} isSelf={data.isSelf} thisWeek={thisWeek} />
+          {thisWeek && untoldNote(account) && (
+            <p className={cn('flex items-start gap-2 text-[12.5px]', SUBTLE)}>
+              <Icon name="info" className="mt-0.5 text-[15px]" />
+              {untoldNote(account)}
+            </p>
+          )}
           {account.totals.tokens.n === 0 ? (
             <p className={cn('text-[12.5px]', SUBTLE)}>
               No Claude Code use on this account{' '}

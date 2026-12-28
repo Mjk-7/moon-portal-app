@@ -4,7 +4,8 @@
 # Claude Code status line for the Portal. It shows how much of the session
 # and weekly limits is used, and saves those two percentages (numbers only)
 # so the usage sync can send them to the Portal. Claude Code hands the
-# numbers to a status line and to nothing else, which is why this exists.
+# numbers to a status line as it works. Where no status line shows (the
+# Claude desktop app, editors), claude-limits.sh reads them instead.
 #
 # A status line you already had keeps showing: the usage sync saves its
 # command beside this script's notes and this script runs it.

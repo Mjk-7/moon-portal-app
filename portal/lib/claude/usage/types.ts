@@ -38,9 +38,9 @@ export const totalTokens = (t: TokenCounts) =>
   t.in + t.out + t.cw + t.cw1h + t.cr;
 
 /**
- * One reading of the limits, as Claude Code's status line gets them: when
- * (epoch seconds), the 5-hour session's percentage and its reset, the 7-day
- * week's percentage and its reset.
+ * One reading of the limits, as Claude Code gives them (to a status line, or
+ * with its own /usage): when (epoch seconds), the 5-hour session's percentage
+ * and its reset, the 7-day week's percentage and its reset.
  */
 export type LimitReading = [
   at: number,
@@ -65,6 +65,12 @@ export interface UsageDevice {
   name: string;
   os: string;
   lastSyncedAt: string;
+  /**
+   * Replies in its last sync (about 8 days) from a Claude Code too old to
+   * note which sign-in it used. They are counted under this account, so runs
+   * with an API key may be among them. Absent from a script that did not say.
+   */
+  untold?: number;
 }
 
 /** The weekly limit as a bar, cut into what each day added. */
@@ -126,6 +132,12 @@ export interface AccountUsage {
   devices: UsageDevice[];
   /** Whether the status line that saves the limits is on: on, off, other, declined. */
   statusline: string | null;
+  /**
+   * How reading the limits went at the last sync: ok, other (read, but for
+   * another account), signin (Claude Code has no sign-in of its own there),
+   * nolimits, noclaude, old. Null from a script that did not say.
+   */
+  limitsState: string | null;
   /** The limits now, from the last reading; null when never read. */
   now: {
     at: number;
@@ -181,12 +193,8 @@ export interface TeamUsage {
   rows: TeamUsageRow[];
 }
 
-/** What the usage script posts. */
-export interface UsagePayload {
-  v: number;
-  status: 'ok' | 'fresh' | 'nothing';
-  tool: string;
-  device: { id: string; name: string; os: string };
+/** One sign-in's part of an upload: the account and what was used under it. */
+export interface UsageGroup {
   account: {
     uuid: string;
     email: string;
@@ -196,13 +204,32 @@ export interface UsagePayload {
     authMethod: string;
     provider: string;
   };
-  now: number;
-  statusline: string;
-  since?: string;
-  lastSynced?: number;
   limits?: LimitReading[];
   /** [half hour (UTC, "2026-12-28T10:30"), model, in, out, cw, cw1h, cr, n] */
   tokens?: [string, string, number, number, number, number, number, number][];
   /** [half hour, sessions started] */
   sessions?: [string, number][];
+}
+
+/** What the usage script posts: the sign-in the sync ran under, and the rest. */
+export interface UsagePayload extends UsageGroup {
+  v: number;
+  status: 'ok' | 'fresh' | 'nothing';
+  tool: string;
+  device: { id: string; name: string; os: string };
+  now: number;
+  statusline: string;
+  since?: string;
+  lastSynced?: number;
+  /**
+   * 1 when the session files said which sign-in each run used, so runs with
+   * an API key or under another account are not in this account's numbers.
+   */
+  split?: number;
+  /** Replies whose session files do not say the sign-in (counted here). */
+  untold?: number;
+  /** How reading the limits went on this computer (see AccountUsage). */
+  limitsState?: string;
+  /** Runs on this computer under other sign-ins, each its own account. */
+  others?: UsageGroup[];
 }
