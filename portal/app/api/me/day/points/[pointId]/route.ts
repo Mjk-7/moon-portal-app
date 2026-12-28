@@ -16,7 +16,8 @@ type Params = { params: { pointId: string } };
 /**
  * Moves one of the caller's work points under another of their tasks:
  * `{taskId}`. A task a bot made just for it, with nothing else logged on
- * it, is archived.
+ * it, is archived. `{text}` alone rewrites the note's words instead (the
+ * task dialog), while its task is still open.
  */
 export async function PATCH(request: Request, { params }: Params) {
   const { response, user } = await requireUser();
@@ -28,6 +29,22 @@ export async function PATCH(request: Request, { params }: Params) {
   if (!point || point.userId !== user.id)
     return fail(404, 'Work point not found.');
   const body = await request.json().catch(() => ({}));
+  if (typeof body.text === 'string' && typeof body.taskId !== 'string') {
+    const text = body.text.trim().slice(0, 2000);
+    const task: Task | null = await db.task.findFirst({
+      where: { id: point.taskId },
+    });
+    if (!task) return fail(404, 'Task not found.');
+    if (isLocked(task))
+      return fail(409, 'This task is closed. Open it again to change it.');
+    if (!text && !point.status)
+      return fail(400, 'Write something, or delete the note.');
+    const updated: WorkPoint = await db.workPoint.update({
+      where: { id: point.id },
+      data: { text, updatedAt: new Date().toISOString() },
+    });
+    return ok({ point: updated });
+  }
   const [from, to]: (Task | null)[] = await Promise.all([
     db.task.findFirst({ where: { id: point.taskId } }),
     typeof body.taskId === 'string'

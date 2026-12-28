@@ -30,7 +30,7 @@ export const hasDetails = (task: DayTask) =>
 const URL_RE = /(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])/g;
 
 /** Text with its links made clickable, its lines kept. */
-const Linked = ({ text }: { text: string }) => (
+export const Linked = ({ text }: { text: string }) => (
   <>
     {text.split(URL_RE).map((part, i) =>
       i % 2 ? (

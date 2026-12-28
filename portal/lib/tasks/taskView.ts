@@ -1,4 +1,4 @@
-import { isMine } from '@/lib/daywork/server';
+import { isLocked, isMine } from '@/lib/daywork/server';
 import { meetingFactsFor } from '@/lib/meet/meetingTasks';
 import { db } from '@/lib/mongodb/db-client';
 import { isPersonalCompany } from '@/lib/workspace/personalSpace';
@@ -17,13 +17,16 @@ import type { Task, WorkPoint } from '@/models/workspace';
  * it, and its meeting if it is one.
  *
  * The caller's own tasks open to change (`mine`). A teammate's opens to
- * read when the caller can read its project's tasks. Personal tasks and
- * tasks in no project stay their owner's alone.
+ * read when the caller can read its project's tasks, and to change
+ * (`canEdit`) when they may edit them. Personal tasks and tasks in no
+ * project stay their owner's alone. A closed task (`locked`: done, failed
+ * or archived) changes only once its person opens it again.
  */
 export async function taskView(taskId: string, userId: string) {
   const task: Task | null = await db.task.findFirst({ where: { id: taskId } });
   if (!task) return fail(404, 'Task not found.');
   const mine = isMine(task, userId);
+  let canEdit = mine;
   if (!mine) {
     if (!task.projectId || (await isPersonalCompany(task.companyId)))
       return fail(404, 'Task not found.');
@@ -32,6 +35,11 @@ export async function taskView(taskId: string, userId: string) {
       'tasks:read',
     );
     if (denied) return fail(403, "You can't see this project's tasks.");
+    const { response: noEdit } = await requireProjectPermission(
+      task.projectId,
+      'tasks:edit',
+    );
+    canEdit = !noEdit;
   }
 
   const [points, project]: [WorkPoint[], any] = await Promise.all([
@@ -71,6 +79,9 @@ export async function taskView(taskId: string, userId: string) {
     task: meetings[task.id] ? { ...task, meeting: meetings[task.id] } : task,
     points: visible,
     mine,
+    canEdit,
+    locked: isLocked(task),
+    personal: await isPersonalCompany(task.companyId),
     project: project
       ? {
           id: project.id,

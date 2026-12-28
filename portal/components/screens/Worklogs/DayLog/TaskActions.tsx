@@ -123,7 +123,7 @@ const CancelButton = ({ onClick }: { onClick: () => void }) => (
   </button>
 );
 
-type Member = {
+export type Member = {
   userId: string;
   title?: string | null;
   user: {
@@ -137,7 +137,7 @@ type Member = {
 
 /** Each company's people, read once per page. */
 const membersCache = new Map<string, Promise<Member[]>>();
-const membersOf = (companyId: string) => {
+export const membersOf = (companyId: string) => {
   if (!membersCache.has(companyId))
     membersCache.set(
       companyId,

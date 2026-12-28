@@ -190,6 +190,7 @@ export const DatePopover = ({
   clearable,
   autoTheme = true,
   align = 'end',
+  className,
 }: {
   value: string | null;
   onPick: (date: string | null) => void;
@@ -198,6 +199,8 @@ export const DatePopover = ({
   clearable?: boolean;
   autoTheme?: boolean;
   align?: 'start' | 'center' | 'end';
+  /** E.g. a higher z-index when it opens over a dialog. */
+  className?: string;
 }) => {
   const [open, setOpen] = useState(false);
   return (
@@ -211,6 +214,7 @@ export const DatePopover = ({
           className={cn(
             autoTheme && 'auto-theme',
             'z-[1300] w-64 rounded-xl border border-white/10 bg-neutral-900 p-1.5 text-neutral-200 shadow-2xl shadow-black/50 auto-light:border-black/10 auto-light:bg-white auto-light:text-neutral-800 auto-light:shadow-black/10',
+            className,
           )}
         >
           <DatePanel
