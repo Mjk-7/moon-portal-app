@@ -18,6 +18,7 @@ import { DailySection } from './DailySection';
 import { HolidayReviewCard } from './HolidayReviewCard';
 import { InWorkSection } from './InWorkSection';
 import { LeaderboardSection } from './LeaderboardSection';
+import { OwnerPaymentsSection } from './OwnerPaymentsSection';
 import { PaymentsSection } from './PaymentsSection';
 import { ProfileSection } from './ProfileSection';
 import { ProjectsSection } from './ProjectsSection';
@@ -83,6 +84,7 @@ export const HomePage = () => {
       <div className="grid w-full grid-cols-3 max-sm:grid-cols-1">
         <div className="pt-8">
           <ToSignSection />
+          <OwnerPaymentsSection />
           <CompaniesSection />
           <PaymentsSection
             claiming={claiming}

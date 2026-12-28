@@ -292,6 +292,31 @@ export interface MyPayView {
   payments: Array<PaymentView & { companyName: string }>;
 }
 
+/**
+ * What someone who handles pay has to pay or decide, across the companies
+ * they handle it in (Home).
+ */
+export interface PayTodoView {
+  today: string;
+  /** Due payments: late ones, today's, and those of the days ahead. */
+  payments: Array<
+    PaymentView & {
+      companyId: string;
+      companyName: string;
+      /** How the person is usually paid, and where. */
+      method: PayMethod | null;
+      bank: BankView | null;
+    }
+  >;
+  /** Claims waiting for a decision, by company. */
+  claims: Array<{
+    companyId: string;
+    companyName: string;
+    count: number;
+    amount: number;
+  }>;
+}
+
 /** Every payment to someone, for their payment history (/payments/history). */
 export interface MyPayHistoryView {
   today: string;
@@ -367,6 +392,34 @@ export const BANK_FIELDS: Array<keyof BankDetails> = [
   'bankName',
   'upi',
 ];
+
+/**
+ * A UPI payment link, in the format every UPI app reads (NPCI's linking
+ * spec): shown as a QR code or opened on a phone, it fills in who to pay,
+ * how much and what for. Null without a UPI ID or an amount, and for pay
+ * that isn't in rupees.
+ */
+export function upiPayUrl(o: {
+  upi: string | null | undefined;
+  /** The payee's name as the app shows it before paying. */
+  name: string;
+  amount: number;
+  currency?: string;
+  note?: string | null;
+}) {
+  const upi = (o.upi ?? '').trim();
+  if (!upi || !(o.amount > 0) || (o.currency ?? 'INR') !== 'INR') return null;
+  const parts = [
+    // UPI apps expect the @ of the address as it is.
+    `pa=${encodeURIComponent(upi).replace(/%40/g, '@')}`,
+    `pn=${encodeURIComponent(o.name.trim().slice(0, 50))}`,
+    `am=${o.amount.toFixed(2)}`,
+    'cu=INR',
+  ];
+  const note = (o.note ?? '').trim().slice(0, 50);
+  if (note) parts.push(`tn=${encodeURIComponent(note)}`);
+  return `upi://pay?${parts.join('&')}`;
+}
 
 /** "•••• 4821" */
 export const maskAccount = (n: string | null | undefined) =>

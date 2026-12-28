@@ -207,6 +207,10 @@ export const AdminPayments = ({
       {data && openPayment && (
         <PaymentDialog
           payment={openPayment}
+          bank={
+            data.people.find((x) => x.userId === openPayment.userId)?.bank ??
+            null
+          }
           today={data.today}
           canEdit={canEdit}
           onClose={() => setOpenPaymentId(null)}
