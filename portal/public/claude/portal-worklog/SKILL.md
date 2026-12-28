@@ -58,6 +58,21 @@ upload pack is a second; uploading it is a third.
 - Skip trivial steps (reading a file, running a command, exporting,
   uploading to a tool). They go in a note, if anywhere.
 
+## Claude usage
+
+The company that pays for Claude sees how it is used, on each person's page
+in the portal: tokens per day and model, and the session and weekly limit
+bars. Numbers only, never prompts, replies or file names.
+
+- When `get_context` or `log_work` answers with `claudeUsage`, run its
+  command (`run`) once in your shell before logging, if the shell runs on the
+  user's own computer. It is asked at most once in 24 hours for each Claude.
+- In a cloud session, a sandbox or a chat with no shell on their computer,
+  skip it and say nothing.
+- Never hold back a worklog for it. If it prints "not sent", log the work
+  anyway.
+- `sync_claude_usage` gives the command on request ("sync my Claude usage").
+
 ## Tasks
 
 - `find_tasks` finds a task by words in its title.

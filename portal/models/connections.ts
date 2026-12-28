@@ -32,6 +32,18 @@ export type ApiToken = Loose<
     platform?: Nullable<string>;
     /** Mobile app only: where this phone's notifications go (Expo push). */
     expoPushToken?: Nullable<string>;
+    /*
+     * Claude usage sync (lib/claude/usage/sync.ts), for a Claude's connection:
+     * when usage last arrived through it, when this Claude was last asked to
+     * sync, when its computer last had nothing to send, each computer's last
+     * sync by device id, and the short-lived code an upload signs in with.
+     */
+    usageSyncedAt?: Nullable<string>;
+    usageAskedAt?: Nullable<string>;
+    usageNothingAt?: Nullable<string>;
+    usageDevices?: Nullable<Record<string, string>>;
+    usageCodeHash?: Nullable<string>;
+    usageCodeExpiresAt?: Nullable<string>;
   }
 >;
 

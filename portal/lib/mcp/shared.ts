@@ -2,6 +2,7 @@ import { teamAllows } from '@/lib/permissions/company';
 import { hasPermission } from '@/lib/permissions/matching';
 import type { SessionUser } from '@/lib/permissions/server';
 import { getWorkspaceForUser } from '@/lib/workspace/server';
+import type { ApiToken } from '@/models/connections';
 
 /** A problem the assistant can fix, shown to it as the tool's answer. */
 export class ToolError extends Error {}
@@ -9,6 +10,8 @@ export class ToolError extends Error {}
 export type ToolContext = {
   /** The portal's public origin, for links back to it. */
   origin: string;
+  /** The connection the call came through: one Claude (or other assistant). */
+  token?: ApiToken;
 };
 
 export type Tool = {

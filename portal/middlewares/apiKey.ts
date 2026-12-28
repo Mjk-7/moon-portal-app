@@ -18,6 +18,8 @@ const EXEMPT_PREFIXES = [
   '/api/chat/push-ack',
   // The mobile app signs in with a sign-in code + Google (lib/auth/signIn.ts).
   '/api/mobile/auth/sign-in',
+  // The Claude usage script uploads with a one-time code from the MCP server.
+  '/api/claude/usage',
 ];
 
 // The mobile app sends its own token instead of the shared key; every route

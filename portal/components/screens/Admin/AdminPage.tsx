@@ -22,6 +22,7 @@ import {
 import { AdminBadges } from './Badges/AdminBadges';
 import { AdminBudget } from './Budget/AdminBudget';
 import { AdminChatReports } from './ChatReports/AdminChatReports';
+import { AdminClaudeUsage } from './ClaudeUsage/AdminClaudeUsage';
 import { AdminFeedback } from './Feedback/AdminFeedback';
 import { AdminOverview } from './Overview/AdminOverview';
 import { AdminPayments } from './Payments/AdminPayments';
@@ -332,6 +333,13 @@ export const AdminPage = () => {
       case 'budget':
         return (
           <AdminBudget
+            selectedCompanyId={companyId}
+            onSelectCompany={selectCompany}
+          />
+        );
+      case 'claude-usage':
+        return (
+          <AdminClaudeUsage
             selectedCompanyId={companyId}
             onSelectCompany={selectCompany}
           />

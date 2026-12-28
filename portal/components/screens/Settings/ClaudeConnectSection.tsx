@@ -155,8 +155,9 @@ export const ClaudeConnectSection = () => {
           <div className="flex flex-col gap-2 text-sm text-neutral-700">
             <p>
               Run this in a terminal on your Mac or Linux computer. It connects
-              Claude Code, adds the skill and saves the worklog instructions
-              below for every session. Then type /mcp in Claude Code to sign in:
+              Claude Code, adds the skill, saves the worklog instructions below
+              for every session and sets up the Claude usage sync. Then type
+              /mcp in Claude Code to sign in:
             </p>
             <CopyRow value={installCommand} label="setup command" />
             <p className="text-xs text-neutral-500">
@@ -232,6 +233,59 @@ export const ClaudeConnectSection = () => {
           session on that computer reads. On claude.ai, paste it into Settings,
           Profile, personal preferences. Turn on the Portal connector wherever
           you use Claude too; without it the instructions do nothing.
+        </p>
+      </div>
+
+      <div>
+        <span className="mb-1 block text-xs font-semibold text-neutral-600">
+          Claude usage
+        </span>
+        <p className="text-sm text-neutral-700">
+          About once a day, before Claude Code logs your work, it runs a small
+          script on your computer that tells the Portal how much of your Claude
+          you used. You see it on{' '}
+          <a
+            href="/user?tab=claude"
+            className="font-medium text-neutral-900 hover:underline"
+          >
+            your page, under Claude
+          </a>
+          . So do your company&apos;s owners and anyone they give the Claude
+          usage permission, so they can see whether the plans they pay for fit.
+        </p>
+        <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-xs text-neutral-600">
+          <li>
+            <b>Sent:</b> which Claude account it is (email, organization, plan),
+            how much of the session and weekly limits is used, token counts by
+            model and half hour, how many replies and sessions, and your
+            computer&apos;s name.
+          </li>
+          <li>
+            <b>Never sent:</b> prompts, replies, file or folder names, or
+            anything else from your conversations.
+          </li>
+          <li>
+            Pay for an account yourself? Mark it <b>Personal</b> on your page
+            and only you see its numbers.
+          </li>
+          <li>
+            To read the limit bars, the script adds a status line to Claude Code
+            (your own status line keeps showing). To leave it out, run{' '}
+            <code>touch ~/.portal/no-statusline</code>.
+          </li>
+        </ul>
+        <p className="mt-2 text-xs text-neutral-500">
+          It works in Claude Code on Mac and Linux. Chats on claude.ai, the
+          phone app and cloud sessions cannot run the script, so they are not
+          counted.{' '}
+          <a
+            href="/claude/usage.sh"
+            target="_blank"
+            className="font-medium text-neutral-900 hover:underline"
+          >
+            Read the script
+          </a>
+          .
         </p>
       </div>
 

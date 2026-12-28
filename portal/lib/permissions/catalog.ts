@@ -112,6 +112,14 @@ export const PERMISSION_RESOURCES: ResourceDefinition[] = [
     scope: 'company',
   },
   {
+    key: 'usage',
+    label: 'Claude usage',
+    description:
+      "How much each person uses the Claude the company pays for: their session and weekly limit bars, tokens per day and model, and what that use would cost on the API. `read` sees it on a person's page and in Admin > Claude usage. Never prompts or replies, only numbers. Owners have it; give it to a manager or HR if they should see it.",
+    actions: ['read'],
+    scope: 'company',
+  },
+  {
     key: 'courses',
     label: 'Courses',
     description:
