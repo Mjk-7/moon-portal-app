@@ -142,6 +142,14 @@ export default function ShortcutsScreen() {
           words: 'approve sign agreements countersign nda signature letters',
         },
         {
+          title: 'Claim a reimbursement',
+          short: 'Claim',
+          icon: 'receipt',
+          color: '#30d158',
+          open: '/claim',
+          words: 'reimburse reimbursal bill expense receipt payment money upi pay me back',
+        },
+        {
           title: 'Company policies',
           short: 'Policies',
           icon: 'page',
