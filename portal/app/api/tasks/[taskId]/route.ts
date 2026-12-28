@@ -53,6 +53,12 @@ async function guard(taskId: string, permission: string) {
       return { response: fail(404, 'Task not found.'), task: null, user };
     return { response: null, task, user };
   }
+  // Their own task its person can always change (the task dialog).
+  if (permission === 'tasks:edit') {
+    const { response, user } = await requireUser();
+    if (response || !user) return { response, task, user };
+    if (isMine(task, user.id)) return { response: null, task, user };
+  }
   // The project's lead and team can change its tasks too.
   const { response, user } = await requireProjectPermission(
     task.projectId,
