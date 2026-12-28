@@ -12,11 +12,11 @@ import { cn } from '@/lib/utils';
  */
 
 const LEVELS = [
-  'bg-white/[0.045]',
-  'bg-white/[0.14]',
-  'bg-white/[0.3]',
-  'bg-white/[0.55]',
-  'bg-white/[0.85]',
+  'bg-white/[0.045] auto-light:bg-black/[0.045]',
+  'bg-white/[0.14] auto-light:bg-black/[0.14]',
+  'bg-white/[0.3] auto-light:bg-black/[0.3]',
+  'bg-white/[0.55] auto-light:bg-black/[0.55]',
+  'bg-white/[0.85] auto-light:bg-black/[0.85]',
 ];
 
 const level = (n: number) =>
@@ -70,13 +70,22 @@ export const ActivityGrid = ({
         <p className="text-[11px] tabular-nums text-neutral-500">
           {data ? (
             <>
-              <span className="text-neutral-300">{logged}</span> days ·{' '}
-              <span className="text-neutral-300">{points}</span> points
+              <span className="text-neutral-300 auto-light:text-neutral-700">
+                {logged}
+              </span>{' '}
+              days ·{' '}
+              <span className="text-neutral-300 auto-light:text-neutral-700">
+                {points}
+              </span>{' '}
+              points
               {streak > 1 && (
                 <>
                   {' '}
-                  · <span className="text-neutral-300">{streak}</span>-day
-                  streak
+                  ·{' '}
+                  <span className="text-neutral-300 auto-light:text-neutral-700">
+                    {streak}
+                  </span>
+                  -day streak
                 </>
               )}
             </>
@@ -104,7 +113,9 @@ export const ActivityGrid = ({
                     'aspect-square w-full rounded-[3px] transition-transform hover:scale-125',
                     future ? 'bg-transparent' : LEVELS[level(n)],
                     !data && !future && 'animate-pulse',
-                    inPeriod && !future && 'ring-1 ring-sky-400/70',
+                    inPeriod &&
+                      !future &&
+                      'ring-1 ring-sky-400/70 auto-light:ring-sky-500/70',
                   )}
                 />
               );
