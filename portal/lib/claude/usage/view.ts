@@ -104,6 +104,7 @@ function summarise(
       hidden: true,
       devices: [],
       statusline: null,
+      limitsState: null,
       now: null,
       days: [],
       totals: {
@@ -218,6 +219,7 @@ function summarise(
     hidden: false,
     devices: account.devices ?? [],
     statusline: account.statusline ?? null,
+    limitsState: account.limitsState ?? null,
     // "Now" only means something on the week that holds today.
     now:
       today >= from && today <= to

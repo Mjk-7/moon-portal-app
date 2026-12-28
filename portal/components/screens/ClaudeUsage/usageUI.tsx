@@ -324,10 +324,27 @@ export const FlagPills = ({ flags }: { flags: UsageFlag[] }) => (
 /** Why an account shows no limit bars, and the one step that fixes it. */
 export function limitsMissing(account: AccountUsage, isSelf: boolean): string {
   if (isApiKey(account.authMethod))
-    return 'This Claude signs in with an API key, which has no session or weekly limit.';
+    return 'Runs that used an API key instead of a Claude account. An API key has no session or weekly limit.';
   const say = isSelf
     ? 'Say "sync my Claude usage" in Claude Code on that computer.'
     : 'They can say "sync my Claude usage" in Claude Code on that computer.';
+  // How reading the limits went at the last sync, when the script said.
+  switch (account.limitsState) {
+    case 'ok':
+      return 'No limit readings for this week yet. Claude Code saves them as it is used, and the next sync brings them here.';
+    case 'signin':
+      return isSelf
+        ? 'The limits could not be read: outside the app, Claude Code on that computer is not signed in to a Claude plan. Run claude in a terminal there and sign in once with this account (/login); the bars come with the next sync.'
+        : 'The limits could not be read: outside the app, Claude Code on their computer is not signed in to a Claude plan. They can run claude in a terminal there and sign in once with this account (/login).';
+    case 'other':
+      return "No limit readings for this account: in the terminal, Claude Code on that computer is signed in to another Claude account, and the limits read there are that one's.";
+    case 'nolimits':
+      return 'This sign-in has no session or weekly limit to read.';
+    case 'noclaude':
+      return 'The limits could not be read: the claude command was not found on that computer.';
+    case 'old':
+      return 'The limits could not be read: Claude Code on that computer is too old to give them. Updating it (claude update) fixes that.';
+  }
   switch (account.statusline) {
     case 'on':
       return 'No limit readings yet. Claude Code saves them while it is open, and the next sync brings them here.';

@@ -9,7 +9,7 @@ import { WORKLOG_RULES } from '@/lib/claude/worklogInstructions';
 // rules into the global ~/.claude/CLAUDE.md between markers, so running it
 // again updates them in place instead of adding a second copy. It also
 // downloads the Claude usage script (public/claude/usage.sh) and lets it
-// turn on the status line that saves the limit percentages.
+// turn on the status line and the hook that save the limit percentages.
 // Public on purpose: it holds no secrets, and sign-in happens later in /mcp.
 
 export const dynamic = 'force-dynamic';
@@ -87,7 +87,8 @@ rm -f "$TMP"
 echo "Saved the worklog instructions in $MD."
 
 # 3. Claude usage: the script Claude runs before a worklog (at most once in
-# 24 hours), and the status line that saves your session and weekly limits.
+# 24 hours), and the status line and hook that save your session and weekly
+# limits.
 mkdir -p "$HOME/.portal"
 if fetch "$PORTAL/claude/usage.sh" "$HOME/.portal/claude-usage.sh"; then
   sh "$HOME/.portal/claude-usage.sh" --portal "$PORTAL" --setup || true

@@ -269,15 +269,25 @@ export const ClaudeConnectSection = () => {
             and only you see its numbers.
           </li>
           <li>
-            To read the limit bars, the script adds a status line to Claude Code
-            (your own status line keeps showing). To leave it out, run{' '}
-            <code>touch ~/.portal/no-statusline</code>.
+            To read the limit bars, the script adds two things to Claude
+            Code&apos;s settings: a status line, for the terminal (your own
+            status line keeps showing), and a step after each reply that asks
+            Claude Code for its own usage numbers, for the Claude desktop app
+            and editors. That step spends none of your usage. To leave them out,
+            run <code>touch ~/.portal/no-statusline</code> or{' '}
+            <code>touch ~/.portal/no-hook</code>.
+          </li>
+          <li>
+            Runs on your computer that use an API key instead of your Claude
+            account, such as scripts and agents, show as their own entry,
+            &quot;API key on your computer&quot;, and are not counted in your
+            account&apos;s numbers.
           </li>
         </ul>
         <p className="mt-2 text-xs text-neutral-500">
-          It works in Claude Code on Mac and Linux. Chats on claude.ai, the
-          phone app and cloud sessions cannot run the script, so they are not
-          counted.{' '}
+          It works in Claude Code on Mac and Linux, in the terminal and in the
+          Claude desktop app. Chats on claude.ai, the phone app and cloud
+          sessions cannot run the script, so they are not counted.{' '}
           <a
             href="/claude/usage.sh"
             target="_blank"
