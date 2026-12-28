@@ -423,6 +423,16 @@ export const ONBOARDING_TOOLS: Tool[] = [
               description:
                 "With a joining date inside the trial: monthly pay runs from the joining date, and what it pays for the trial's working days from that date on is taken off the trial pay, so no day is paid twice and the total is the same as a trial paid in full with monthly pay starting the day after it. The offer letter explains it. Without it the trial is paid in full as well as the monthly pay.",
             },
+            trialPayThrough: {
+              type: 'string',
+              description:
+                "YYYY-MM-DD, after the trial's last day and before the joining date. When they keep working between the trial and the joining date, the working days (Mon-Fri) up to this day are paid at the trial's daily rate on top of the trial pay, and the offer letter gives the total (a ₹5,000 trial of 10 working days paid through 3 more working days = ₹6,500).",
+            },
+            trialPayOn: {
+              type: 'string',
+              description:
+                'YYYY-MM-DD. The day the trial pay will be paid; the offer letter says so.',
+            },
             noticeDays: {
               type: 'number',
               description:
@@ -494,6 +504,7 @@ export const ONBOARDING_TOOLS: Tool[] = [
             offer.joiningDate,
             offer.trialDaysInPay,
             offer.monthlyPay,
+            { through: offer.trialPayThrough, payOn: offer.trialPayOn },
           );
           return {
             preview: true,
