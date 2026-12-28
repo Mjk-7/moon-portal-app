@@ -267,6 +267,7 @@ async function docVariables(
     offer?.joiningDate,
     offer?.trialDaysInPay,
     offer?.monthlyPay,
+    { through: offer?.trialPayThrough, payOn: offer?.trialPayOn },
   );
   return {
     companyName: terms.companyName,
@@ -556,6 +557,15 @@ export function parseOffer(
     // Only means something while the joining date is inside the trial.
     trialDaysInPay:
       raw.trialDaysInPay === true && joinsInsideTrial(joiningDate, trialEndsOn),
+    // Only means something after the trial and before the joining date.
+    trialPayThrough:
+      isDay(raw.trialPayThrough) &&
+      !!trialEndsOn &&
+      raw.trialPayThrough > trialEndsOn &&
+      raw.trialPayThrough < joiningDate
+        ? raw.trialPayThrough
+        : null,
+    trialPayOn: isDay(raw.trialPayOn) ? raw.trialPayOn : null,
     noticeDays:
       // Notice is never more than 15 days (Work Agreement clause 12.4).
       Number.isFinite(notice) && notice >= 0
@@ -1703,10 +1713,11 @@ export async function decideTrial(
     offer.joiningDate,
     offer.trialDaysInPay,
     offer.monthlyPay,
+    { through: offer.trialPayThrough, payOn: offer.trialPayOn },
   );
   await logStep(
     onboarding,
-    `${early ? 'Confirmed the trial early' : 'Confirmed the trial'}; sent the offer${settled.movedDays ? `. Joining ${formatDay(offer.joiningDate)}, inside the trial: trial pay ${confirmedTrialPayText(settled)}` : ''}`,
+    `${early ? 'Confirmed the trial early' : 'Confirmed the trial'}; sent the offer${settled.movedDays ? `. Joining ${formatDay(offer.joiningDate)}, inside the trial: trial pay ${confirmedTrialPayText(settled)}` : settled.extraDays ? `. Trial pay ${confirmedTrialPayText(settled)}` : ''}`,
     actor.id,
     {
       step: ONBOARDING_STEP.OFFER,
@@ -1729,6 +1740,15 @@ export async function decideTrial(
               paidTo: settled.paidTo,
             }
           : {}),
+        ...(settled.extraDays
+          ? {
+              extraDays: settled.extraDays,
+              extraAmount: settled.extraAmount,
+              extraFrom: settled.extraFrom,
+              extraTo: settled.extraTo,
+            }
+          : {}),
+        ...(settled.payOn ? { payOn: settled.payOn } : {}),
       },
     },
   );

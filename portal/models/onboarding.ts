@@ -106,6 +106,14 @@ export interface OfferTerms {
    * the trial's working days from that date on is taken off the trial pay.
    */
   trialDaysInPay?: Nullable<boolean>;
+  /**
+   * The joining date is after the trial and they keep working in between:
+   * the last day (YYYY-MM-DD) paid at the trial's daily rate, on top of the
+   * trial pay.
+   */
+  trialPayThrough?: Nullable<string>;
+  /** The day the trial pay is paid (YYYY-MM-DD), named in the offer letter. */
+  trialPayOn?: Nullable<string>;
 }
 
 /** How someone signed a document. */
@@ -197,6 +205,16 @@ export interface TrialDecision {
   movedFrom?: Nullable<string>;
   /** The last trial working day before the joining date. */
   paidTo?: Nullable<string>;
+  /**
+   * Confirmed with working days after the trial paid at its daily rate:
+   * how many, what they pay (inside `trialPayDue`), and the days they span.
+   */
+  extraDays?: Nullable<number>;
+  extraAmount?: Nullable<number>;
+  extraFrom?: Nullable<string>;
+  extraTo?: Nullable<string>;
+  /** The day the offer letter says the trial pay is paid. */
+  payOn?: Nullable<string>;
 }
 
 export interface OnboardingEvent {

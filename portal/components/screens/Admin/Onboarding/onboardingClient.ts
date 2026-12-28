@@ -221,6 +221,7 @@ export function previewVariables(
             offer.joiningDate,
             offer.trialDaysInPay,
             offer.monthlyPay,
+            { through: offer.trialPayThrough, payOn: offer.trialPayOn },
           ),
           {
             trialStartsOn: trialStart,

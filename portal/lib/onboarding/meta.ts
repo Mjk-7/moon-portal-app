@@ -291,6 +291,16 @@ export interface ConfirmedTrialPay {
   through: string | null;
   /** Trial pay plus monthly pay up to `through`. */
   totalThrough: number;
+  /**
+   * Working days after the trial, before the joining date, that are paid at
+   * the trial's daily rate (the offer's `trialPayThrough`), and what they pay.
+   */
+  extraDays: number;
+  extraAmount: number;
+  extraFrom: string | null;
+  extraTo: string | null;
+  /** The day the trial pay is paid, when the offer names one. */
+  payOn: string | null;
 }
 
 const monthEnd = (day: string) => {
@@ -332,6 +342,12 @@ function monthlyPayBetween(monthlyPay: number, from: string, last: string) {
  * is ₹6,250 less ₹2,174 = ₹4,076, and ₹4,076 + ₹12,500 = ₹6,250 + ₹10,326.
  *
  * `monthlyPay` is the offer's; without it the trial's own monthly rate is used.
+ *
+ * When the joining date is after the trial and the hire keeps working in
+ * between, `extra.through` pays those working days at the trial's daily
+ * rate, on top of the full trial pay. A trial of 14 to 27 Dec at ₹5,000
+ * (₹500 a working day), paid through 30 Dec and joining 1 Jan: ₹5,000 plus
+ * ₹1,500 for 28 to 30 Dec = ₹6,500. `extra.payOn` is the day it is paid.
  */
 export function confirmedTrialPay(
   pay: TrialPay,
@@ -340,6 +356,7 @@ export function confirmedTrialPay(
   joiningDate: string | null | undefined,
   moveDays: boolean | null | undefined,
   monthlyPay?: number | null,
+  extra?: { through?: string | null; payOn?: string | null } | null,
 ): ConfirmedTrialPay {
   const total =
     startsOn && endsOn ? Math.max(1, workingDaysBetween(startsOn, endsOn)) : 1;
@@ -356,7 +373,35 @@ export function confirmedTrialPay(
     movedTo: null,
     through: null,
     totalThrough: pay.full,
+    extraDays: 0,
+    extraAmount: 0,
+    extraFrom: null,
+    extraTo: null,
+    payOn: extra?.payOn || null,
   };
+  if (startsOn && endsOn && extra?.through && extra.through > endsOn) {
+    // Never into the joining date: monthly pay takes over from there.
+    const lastDay =
+      joiningDate && joiningDate <= extra.through
+        ? addDays(joiningDate, -1)
+        : extra.through;
+    const days = workingDaysBetween(addDays(endsOn, 1), lastDay);
+    if (days) {
+      const extraAmount = Math.round((pay.full * days) / total);
+      let extraFrom = addDays(endsOn, 1);
+      while (workingDaysBetween(extraFrom, extraFrom) === 0)
+        extraFrom = addDays(extraFrom, 1);
+      return {
+        ...whole,
+        amount: pay.full + extraAmount,
+        totalThrough: pay.full + extraAmount,
+        extraDays: days,
+        extraAmount,
+        extraFrom,
+        extraTo: workingDayOnOrBefore(lastDay),
+      };
+    }
+  }
   if (!moveDays || !startsOn || !endsOn || !joiningDate || joiningDate > endsOn)
     return whole;
   const from = joiningDate < startsOn ? startsOn : joiningDate;
@@ -402,11 +447,16 @@ export const joinsInsideTrial = (
 
 const dayCount = (n: number) => `${n} working ${n === 1 ? 'day' : 'days'}`;
 
+const dayRange = (from: string | null, to: string | null) =>
+  from === to ? formatDay(from) : `${formatDay(from)} to ${formatDay(to)}`;
+
 /** "₹4,076 (₹6,250 less ₹2,174 that monthly pay already pays for 4 trial working days from Tue, 1 Dec 2026)". */
 export const confirmedTrialPayText = (p: ConfirmedTrialPay) =>
   p.movedDays
     ? `${formatMoney(p.amount, p.currency)} (${formatMoney(p.full, p.currency)} less ${formatMoney(p.movedAmount, p.currency)} that monthly pay already pays for ${p.movedDays} trial working ${p.movedDays === 1 ? 'day' : 'days'} from ${formatDay(p.movedFrom)})`
-    : `${formatMoney(p.amount, p.currency)} in full`;
+    : p.extraDays
+      ? `${formatMoney(p.amount, p.currency)} (${formatMoney(p.full, p.currency)} in full plus ${formatMoney(p.extraAmount, p.currency)} for ${dayCount(p.extraDays)} after the trial, ${dayRange(p.extraFrom, p.extraTo)})`
+      : `${formatMoney(p.amount, p.currency)} in full`;
 
 /**
  * The offer letter's part on how the trial is paid ({{trialSettlement}}).
@@ -423,8 +473,16 @@ export function trialSettlementText(
   },
 ) {
   const full = formatMoney(p.full, p.currency);
+  const paidOn = p.payOn ? ` It will be paid on ${formatDay(p.payOn)}.` : '';
+  if (p.extraDays) {
+    const trialDates =
+      o.trialStartsOn && o.trialEndsOn
+        ? ` (${formatDay(o.trialStartsOn)} to ${formatDay(o.trialEndsOn)})`
+        : '';
+    return `Your trial pay is **${formatMoney(p.amount, p.currency)}**: ${full} for your trial${trialDates}, as set out in the Trial Policy, plus ${formatMoney(p.extraAmount, p.currency)} for the ${dayCount(p.extraDays)} after it (${dayRange(p.extraFrom, p.extraTo)}), at the same daily rate.${paidOn}`;
+  }
   if (!p.movedDays)
-    return `Your trial payment of **${full}** is settled in full as set out in the Trial Policy.`;
+    return `Your trial payment of **${full}** is settled in full as set out in the Trial Policy.${paidOn}`;
   const amount = formatMoney(p.amount, p.currency);
   const moved = formatMoney(p.movedAmount, p.currency);
   const trial = `${formatDay(o.trialStartsOn)} to ${formatDay(o.trialEndsOn)}`;
