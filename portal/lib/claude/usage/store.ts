@@ -4,11 +4,12 @@ import { getMongoDb } from '@/lib/db/mongoose';
 import { todayFor } from '@/lib/mcp/worklog';
 import { addDays } from '@/lib/workspace/projects';
 
-import type {
-  LimitReading,
-  TokenCounts,
-  UsageDevice,
-  UsagePayload,
+import {
+  isApiKey,
+  type LimitReading,
+  type TokenCounts,
+  type UsageDevice,
+  type UsagePayload,
 } from './types';
 
 /*
@@ -194,6 +195,21 @@ export async function ingestUsage(
     if (byEmail) {
       await accounts.updateOne({ _id: byEmail._id }, { $set: { key, uuid } });
       account = { ...byEmail, key, uuid };
+    }
+  }
+  // A computer whose sign-in the script could not tell (a session the Claude
+  // desktop app signed in, before the script read that) was kept under
+  // `api:<device id>` with no API key named. It is this account now that it
+  // shows. A real API key's record stays its own.
+  if (!account && uuid) {
+    const untold = await accounts.findOne({
+      userId,
+      tool: 'claude',
+      key: `api:${deviceId}`,
+    });
+    if (untold && !isApiKey(untold.authMethod)) {
+      await accounts.updateOne({ _id: untold._id }, { $set: { key, uuid } });
+      account = { ...untold, key, uuid };
     }
   }
 

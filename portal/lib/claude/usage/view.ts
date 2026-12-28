@@ -16,6 +16,7 @@ import { type AccountDoc, type DayDoc, usageCollections } from './store';
 import {
   type AccountUsage,
   addTokens,
+  isApiKey,
   type ModelShare,
   NO_TOKENS,
   PERSONAL_SPONSOR,
@@ -71,7 +72,7 @@ const planLabel = (plan: string | null) =>
 
 const labelOf = (a: AccountDoc) =>
   a.email ??
-  (a.authMethod && a.authMethod !== 'claude.ai'
+  (isApiKey(a.authMethod)
     ? `API key on ${a.devices?.[0]?.name ?? 'a computer'}`
     : 'Claude account');
 

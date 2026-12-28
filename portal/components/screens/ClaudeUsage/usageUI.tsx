@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { AT_LIMIT } from '@/lib/claude/usage/limits';
 import {
   type AccountUsage,
+  isApiKey,
   type ModelFamily,
   PERSONAL_SPONSOR,
   totalTokens,
@@ -322,7 +323,7 @@ export const FlagPills = ({ flags }: { flags: UsageFlag[] }) => (
 
 /** Why an account shows no limit bars, and the one step that fixes it. */
 export function limitsMissing(account: AccountUsage, isSelf: boolean): string {
-  if (account.authMethod && account.authMethod !== 'claude.ai')
+  if (isApiKey(account.authMethod))
     return 'This Claude signs in with an API key, which has no session or weekly limit.';
   const say = isSelf
     ? 'Say "sync my Claude usage" in Claude Code on that computer.'
