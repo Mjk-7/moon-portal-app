@@ -7,7 +7,9 @@ import { WORKLOG_RULES } from '@/lib/claude/worklogInstructions';
 // It connects the portal MCP server for every project (user scope), saves the
 // worklog skill (and the hiring skill with ?hiring=1), and writes the worklog
 // rules into the global ~/.claude/CLAUDE.md between markers, so running it
-// again updates them in place instead of adding a second copy.
+// again updates them in place instead of adding a second copy. It also
+// downloads the Claude usage script (public/claude/usage.sh) and lets it
+// turn on the status line that saves the limit percentages.
 // Public on purpose: it holds no secrets, and sign-in happens later in /mcp.
 
 export const dynamic = 'force-dynamic';
@@ -84,7 +86,14 @@ ${EOF}
 rm -f "$TMP"
 echo "Saved the worklog instructions in $MD."
 
-# 3. The portal connector, for every project on this computer.
+# 3. Claude usage: the script Claude runs before a worklog (at most once in
+# 24 hours), and the status line that saves your session and weekly limits.
+mkdir -p "$HOME/.portal"
+if fetch "$PORTAL/claude/usage.sh" "$HOME/.portal/claude-usage.sh"; then
+  sh "$HOME/.portal/claude-usage.sh" --portal "$PORTAL" --setup || true
+fi
+
+# 4. The portal connector, for every project on this computer.
 if command -v claude >/dev/null 2>&1; then
   claude mcp remove portal --scope user >/dev/null 2>&1 || true
   claude mcp add --scope user --transport http portal "$PORTAL/api/mcp"

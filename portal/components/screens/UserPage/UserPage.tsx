@@ -7,6 +7,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { toast, Toaster } from 'sonner';
 
+import type { PersonUsage } from '@/lib/claude/usage/types';
 import type {
   ActivityData,
   AgendaData,
@@ -34,6 +35,7 @@ import { CompanyMark, errorText } from '../Admin/Workspace/shared';
 import { DocumentsPanel } from '../Documents/MyDocuments';
 import { ActivityGrid } from './ActivityGrid';
 import { AgendaPanel } from './AgendaPanel';
+import { ClaudeUsagePanel } from './ClaudeUsage';
 import { MyPayPanel } from './MyPay';
 import { type Period, periodOf } from './work';
 import { WorkView } from './WorkView';
@@ -44,7 +46,9 @@ import { WorkView } from './WorkView';
  * tasks and meetings) on a calendar. On your own page, a Documents tab holds
  * everything you signed, what waits for your signature, and your saved
  * signature (/user?tab=documents), and a Pay tab your pay, payments and
- * claims (/user?tab=pay).
+ * claims (/user?tab=pay). A Claude tab shows the person's Claude usage
+ * (?tab=claude): on your own page, and on someone else's when you hold the
+ * Claude usage permission in a company you share.
  */
 
 const Header = ({
@@ -129,8 +133,9 @@ const Profile = ({
 );
 
 type Tab = 'work' | 'ahead';
-type Section = 'overview' | 'documents' | 'pay';
-const SECTIONS: Section[] = ['documents', 'pay'];
+type Section = 'overview' | 'documents' | 'pay' | 'claude';
+/** The tabs only the person sees. */
+const OWN_SECTIONS: Section[] = ['documents', 'pay'];
 
 /** A core project shows as its company: "ZONE", not "CORE". */
 const withCoreNames = <
@@ -157,14 +162,23 @@ export const UserPage = ({ userId }: { userId?: string }) => {
   const [person, setPerson] = useState<PagePerson | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('work');
+  // Someone else's Claude usage, when you may see it.
+  const [theirUsage, setTheirUsage] = useState<PersonUsage | null>(null);
 
-  // Your own page has a Documents tab, kept in the URL so links can open it.
+  // The tab is kept in the URL so links can open it.
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const asked = params?.get('tab') as Section | null;
+  const seesClaude = isSelf || !!theirUsage;
   const section: Section =
-    isSelf && asked && SECTIONS.includes(asked) ? asked : 'overview';
+    asked === 'claude'
+      ? seesClaude
+        ? 'claude'
+        : 'overview'
+      : isSelf && asked && OWN_SECTIONS.includes(asked)
+        ? asked
+        : 'overview';
   const setSection = (next: Section) => {
     const q = new URLSearchParams(params?.toString() ?? '');
     if (next !== 'overview') q.set('tab', next);
@@ -172,6 +186,14 @@ export const UserPage = ({ userId }: { userId?: string }) => {
     const path = pathname ?? '/user';
     router.replace(q.size ? `${path}?${q}` : path, { scroll: false });
   };
+
+  useEffect(() => {
+    setTheirUsage(null);
+    if (!personId || !user?.id || isSelf) return;
+    PortalSdk.getData(`/api/people/${personId}/claude-usage`, null)
+      .then((res) => setTheirUsage(res?.data?.allowed ? res.data : null))
+      .catch(() => setTheirUsage(null));
+  }, [personId, user?.id, isSelf]);
 
   useEffect(() => {
     if (!personId) return;
@@ -290,20 +312,38 @@ export const UserPage = ({ userId }: { userId?: string }) => {
           <ActivityGrid data={activity} selected={period} onPick={pickDay} />
         </div>
 
-        {isSelf && (
+        {seesClaude && (
           <Segmented
             className="mb-6"
             value={section}
             onChange={setSection}
             options={[
               { value: 'overview', label: 'Work', icon: 'insights' },
-              { value: 'documents', label: 'Documents', icon: 'description' },
-              { value: 'pay', label: 'Pay', icon: 'payments' },
+              ...(isSelf
+                ? [
+                    {
+                      value: 'documents' as const,
+                      label: 'Documents',
+                      icon: 'description',
+                    },
+                    { value: 'pay' as const, label: 'Pay', icon: 'payments' },
+                  ]
+                : []),
+              { value: 'claude', label: 'Claude', icon: 'monitoring' },
             ]}
           />
         )}
 
-        {section === 'documents' ? (
+        {section === 'claude' && personId ? (
+          <div className="max-w-4xl">
+            <ClaudeUsagePanel
+              key={personId}
+              personId={personId}
+              name={person?.name}
+              initial={theirUsage}
+            />
+          </div>
+        ) : section === 'documents' ? (
           <div className="max-w-3xl">
             <DocumentsPanel theme="dark" />
           </div>

@@ -13,6 +13,7 @@ export type AdminTabId =
   | 'required-documents'
   | 'payments'
   | 'budget'
+  | 'claude-usage'
   | 'chat-reports'
   | 'feedback';
 
@@ -170,6 +171,17 @@ export const ADMIN_TABS: AdminTab[] = [
     group: 'Administration',
     access: 'company',
     ownerOnly: true,
+  },
+  {
+    id: 'claude-usage',
+    label: 'Claude usage',
+    icon: 'monitoring',
+    title: 'Claude usage',
+    description:
+      'How much of their Claude each person used this week: limits, tokens, and who is at the limit or barely using it.',
+    group: 'Administration',
+    access: 'company',
+    permission: 'usage:read',
   },
   {
     id: 'feedback',

@@ -30,7 +30,7 @@ export async function POST(request: Request) {
     );
 
   const messages = Array.isArray(body) ? body : [body];
-  const context = { origin: originOf(request) };
+  const context = { origin: originOf(request), token: auth.token };
   const replies = (
     await Promise.all(messages.map((m) => handleRpc(auth.user, m, context)))
   ).filter(Boolean);

@@ -13,7 +13,8 @@ export const WORKLOG_RULES = `Log my work to the PORTAL work portal connector, s
 - Keep task names short and recognisable, 2-6 words I'd say out loud (e.g. "Rename Get into Zone extension"). Details go in the work points. Never make up a placeholder or random word as a task name.
 - Log "doing" when you start, and "done", "failed" or "blocked" when it ends. Use "waiting" only when the work is truly stopped until I act (a decision, approval, file or login only I can give), saying what I need to do. Not for finishing a reply, offering options or asking whether to continue: if you can keep going, it's "doing". Don't repeat a status that hasn't changed. When I've done my part, log it with byPerson so it shows as mine.
 - Once I mark a task done or failed it is closed for good, even if this session is still open. Never try to reopen it. If you do more work after that, log_work puts it on a new task that carries it on; keep logging there.
-- Keep each point to one line about the outcome. Never include secrets or passwords.`;
+- Keep each point to one line about the outcome. Never include secrets or passwords.
+- When get_context (or log_work) answers with claudeUsage, run its command once in the terminal before logging, if you are running on my own computer. It sends this Claude account's usage numbers (tokens and limit percentages, no prompts or file names) to the portal, at most once in 24 hours. Skip it in cloud sessions and chats with no terminal on my computer, and log the work either way.`;
 
 /** Works pasted into any Claude chat, and also reads fine as saved instructions. */
 export const WORKLOG_INSTRUCTIONS = `${WORKLOG_RULES}
