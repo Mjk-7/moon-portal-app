@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 
 import { dueWords, longDay } from '@/lib/payments/schedule';
 import {
+  type BankView,
   formatAmount,
   LINE_KINDS,
   LINE_LABEL,
@@ -31,6 +32,7 @@ import {
   TextInput,
 } from '../shared/AdminUI';
 import { errorText } from '../Workspace/shared';
+import { PayTo } from './PayTo';
 
 const BASE_LABEL: Record<PaymentView['kind'], string> = {
   SALARY: 'Pay for the period',
@@ -45,6 +47,7 @@ const BASE_LABEL: Record<PaymentView['kind'], string> = {
  */
 export const PaymentDialog = ({
   payment: p,
+  bank,
   today,
   canEdit,
   onClose,
@@ -52,6 +55,8 @@ export const PaymentDialog = ({
   onMarkPaid,
 }: {
   payment: PaymentView;
+  /** Where the person is paid, to pay a due one from here. */
+  bank: BankView | null;
   today: string;
   canEdit: boolean;
   onClose: () => void;
@@ -169,6 +174,19 @@ export const PaymentDialog = ({
             </a>
           )}
         </div>
+
+        {/* Where to pay it, with a UPI code for the amount */}
+        {due && canEdit && p.userId && (
+          <PayTo
+            bank={bank}
+            pay={{
+              name: p.name,
+              amount: p.total,
+              currency: p.currency,
+              note: p.label,
+            }}
+          />
+        )}
 
         {/* What it is made of */}
         <div className="overflow-hidden rounded-xl border border-white/[0.07]">

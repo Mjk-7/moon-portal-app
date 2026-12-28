@@ -5,6 +5,7 @@ import { assertOpen } from '@/lib/budget/locks';
 import { db } from '@/lib/mongodb/db-client';
 import type { SessionUser } from '@/lib/permissions/server';
 import { requireCompanyPermission } from '@/lib/workspace/server';
+import { ONBOARDING_STEP } from '@/models/onboarding';
 
 import { banksFor } from './bank';
 import { companyClaims } from './claims';
@@ -215,6 +216,83 @@ async function syncSalaries(companyId: string, people: Person[]) {
 }
 
 /**
+ * Pay set up from a signed offer: someone fully hired through the company,
+ * with monthly pay in their offer, is Paid from their joining date without
+ * an owner typing the offer in again. Only where nobody has set their pay
+ * up: a set-up here (Paid or Unpaid) or pay from another company stays as
+ * it is. Pay dates count from the joining date, so a pay date that passed
+ * before the offer was signed is still owed.
+ */
+async function syncHiredSetups(companyId: string, people: Person[]) {
+  const hires: any[] = await db.onboarding.findMany({
+    where: { companyId, step: ONBOARDING_STEP.HIRED },
+  });
+  // Their latest offer here.
+  const offers = new Map<string, any>();
+  for (const h of hires) {
+    if (!h.userId || !(h.offer?.monthlyPay > 0)) continue;
+    const seen = offers.get(h.userId);
+    if (!seen || String(h.createdAt ?? '') > String(seen.createdAt ?? ''))
+      offers.set(h.userId, h);
+  }
+  if (!offers.size) return;
+
+  const { profiles } = await collections();
+  const known = await profiles
+    .find({ userId: { $in: Array.from(offers.keys()) } })
+    .toArray();
+  const at = nowIso();
+  for (const [userId, hire] of Array.from(offers)) {
+    const person = people.find((p) => p.userId === userId);
+    // Pay comes from the company they are hired through.
+    if (!person || person.hiring?.companyId !== companyId) continue;
+    if (
+      known.some(
+        (k) => k.userId === userId && (k.companyId === companyId || k.paid),
+      )
+    )
+      continue;
+    const amount = Math.round(hire.offer.monthlyPay);
+    const currency = hire.offer.currency || 'INR';
+    const startDate = isDay(hire.offer.joiningDate)
+      ? hire.offer.joiningDate
+      : isDay(hire.trialEndsOn)
+        ? addDays(hire.trialEndsOn, 1)
+        : todayIst();
+    const doc: Omit<ProfileDoc, '_id'> = {
+      companyId,
+      userId,
+      paid: true,
+      cycle: 'MONTHLY',
+      payDay: 1,
+      startDate,
+      endDate: null,
+      rates: [{ amount, from: startDate }],
+      currency,
+      method: null,
+      note: null,
+      trackFrom: startDate,
+      log: [
+        {
+          at,
+          byUserId: null,
+          byName: null,
+          text: `Set as Paid from their signed offer: ${formatAmount(amount, currency)} ${CYCLE_PER.MONTHLY} from ${shortDay(startDate, true)}`,
+        },
+      ],
+      createdAt: at,
+      updatedAt: at,
+      updatedById: hire.decision?.byUserId ?? '',
+    };
+    await profiles.updateOne(
+      { companyId, userId },
+      { $setOnInsert: doc },
+      { upsert: true },
+    );
+  }
+}
+
+/**
  * Trial pay from onboarding: owed once a trial is decided (the full trial
  * pay when it passes, the prorated half when it is ended), paid the first
  * Monday on or after the decision.
@@ -305,8 +383,8 @@ async function syncTrialPay(companyId: string) {
 }
 
 /**
- * Brings a company's payments up to date: pay dates, trial pay and the
- * Monday tasks. `allMondays` re-checks every Monday task from today on (the
+ * Brings a company's payments up to date: pay set up from signed offers,
+ * pay dates, trial pay and the Monday tasks. `allMondays` re-checks every Monday task from today on (the
  * daily job); otherwise only Mondays something new landed on.
  */
 export async function syncCompany(
@@ -314,6 +392,7 @@ export async function syncCompany(
   options: { allMondays?: boolean; people?: Person[] } = {},
 ) {
   const people = options.people ?? (await companyPeople(companyId));
+  await syncHiredSetups(companyId, people);
   await syncSalaries(companyId, people);
   const touched = await syncTrialPay(companyId);
   if (options.allMondays) await syncMondayTasks(companyId, todayIst(), people);
