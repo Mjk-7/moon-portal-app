@@ -36,6 +36,8 @@ cat >"$BIN/claude" <<'EOF'
 if [ "$1 $2" = "-p /usage" ]; then
   env | sed 's/=.*//' | sort >"$HOME/usage-env"
   [ -f "$HOME/old-claude" ] && { echo "error: unknown option '--safe-mode'" >&2; exit 1; }
+  # Before /usage gave the limits: the cost summary and nothing else.
+  [ -f "$HOME/no-report" ] && { echo '{"type":"assistant","message":{"content":[{"type":"text","text":"Total cost: $0.0000"}]}}'; exit 0; }
   echo '{"type":"system","subtype":"init","apiKeySource":"none","slash_commands":["usage"]}'
   report=
   if [ -n "$CLAUDE_CODE_ACCOUNT_UUID" ]; then
@@ -198,6 +200,7 @@ node -e '
     [42.5, Date.parse("2030-01-02T10:00:00Z") / 1000, 17, Date.parse("2030-01-04T18:30:00Z") / 1000]);
   eq("says the limits were read", p.limitsState, "ok");
   eq("old session files: nothing told apart", [p.split, p.others], [0, []]);
+  eq("and it says how many replies that is", p.untold, p.tokens.reduce((s, r) => s + r[7], 0));
   eq("nothing private", /secret-project|said|toolu_/.test(JSON.stringify(p)), false);
 ' "$P" || fails=$((fails + 1))
 
@@ -296,6 +299,8 @@ groups_are "terminal login: its own runs and the app's stay the account's" \
 groups_are "API key and cloud runs are a record of their own" \
   'p.others.length === 1 && other("api_key").account.email === "" && out(other("api_key"), "'$S5'") === 130 && out(other("api_key"), "us.anthropic.claude-opus-5-6-v1:0") === 7'
 groups_are "sessions counted where they started" 'sessions(other("api_key")) === 2 && sessions(p) === 4 && p.split === 1'
+groups_are "replies from files with no note are counted, and under the account" \
+  'p.untold > 0 && p.untold === p.tokens.reduce((s, r) => s + r[7], 0) - 2'
 groups_are "the limits stay with the account" 'p.limits.length >= 3 && other("api_key").limits.length === 0'
 touch "$HOME/api-key"
 OUT=$($RUN "$HOME/.portal/claude-usage.sh" --show)
@@ -342,11 +347,36 @@ touch "$HOME/old-claude"
 OUT=$($RUN "$HOME/.portal/claude-limits.sh" --now)
 check "a Claude Code too old for it" '[ "$OUT" = old ]'
 rm "$HOME/old-claude"
+touch "$HOME/no-report"
+OUT=$($RUN "$HOME/.portal/claude-limits.sh" --now)
+check "signed in, but a Claude Code from before /usage gave the limits" '[ "$OUT" = old ]'
+touch "$HOME/api-key"
+OUT=$($RUN "$HOME/.portal/claude-limits.sh" --now)
+check "only an API key on this computer: no limits to read" '[ "$OUT" = nolimits ]'
+rm "$HOME/api-key"
+# The Claude Code this session runs on is tried too: it can be newer.
+{
+  echo '#!/bin/sh'
+  echo '[ "$1" = "--version" ] && { echo "9.9.9 (Claude Code)"; exit 0; }'
+  echo 'rm -f "$HOME/no-report"'
+  echo 'exec claude "$@"'
+} >"$T/newer"
+chmod +x "$T/newer"
+OUT=$(CLAUDE_CODE_EXECPATH="$T/newer" $RUN "$HOME/.portal/claude-limits.sh" --now)
+check "the session's own Claude Code gives them when the one on the PATH cannot" '[ "$OUT" = ok ]'
+rm -f "$HOME/no-report"
+printf '#!/bin/sh\necho v22.0.0\n' >"$T/notclaude"
+chmod +x "$T/notclaude"
+touch "$HOME/signed-out"
+OUT=$(CLAUDE_CODE_EXECPATH="$T/notclaude" $RUN "$HOME/.portal/claude-limits.sh" --now)
+check "a path that is not Claude Code is left alone" '[ "$OUT" = signin ]'
+rm "$HOME/signed-out"
 OUT=$(PATH="$T/noclaude:/usr/bin:/bin" $RUN "$HOME/.portal/claude-limits.sh" --now)
 check "no claude command" '[ "$OUT" = noclaude ]'
 
 # As the Stop hook: quiet, in the background, once in ten minutes.
 rm -f "$L/limits.read" "$L/limits.last"
+BEFORE=$(rows)
 OUT=$(printf '{"hook_event_name":"Stop"}' | $RUN "$HOME/.portal/claude-limits.sh")
 i=0
 while [ "$(rows)" -eq "$BEFORE" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done

@@ -68,15 +68,21 @@ done_with() { # how it went, whose reading
 }
 MODE=$1
 
-# The claude command: the one on the PATH, where its installer puts it, or
-# the one this session runs on.
+# The claude command: the one on the PATH or where its installer puts it,
+# and the one this session runs on, which can be a newer one.
 BIN=
-for c in "$(command -v claude 2>/dev/null)" "$HOME/.local/bin/claude" "$CLAUDE_CODE_EXECPATH"; do
+BIN2=
+for c in "$(command -v claude 2>/dev/null)" "$HOME/.local/bin/claude"; do
   if [ -n "$c" ] && [ -x "$c" ] && [ ! -d "$c" ]; then
     BIN=$c
     break
   fi
 done
+c=$CLAUDE_CODE_EXECPATH
+if [ -n "$c" ] && [ "$c" != "$BIN" ] && [ -x "$c" ] && [ ! -d "$c" ] &&
+  "$c" --version 2>/dev/null </dev/null | grep -q 'Claude Code'; then
+  if [ -n "$BIN" ]; then BIN2=$c; else BIN=$c; fi
+fi
 [ -n "$BIN" ] || done_with noclaude
 
 # Runs /usage with the environment given, for 20 seconds at most. Nothing of
@@ -233,10 +239,26 @@ for v in USER LOGNAME SHELL LANG LC_ALL TMPDIR CLAUDE_CONFIG_DIR \
   eval "val=\${$v-}"
   [ -n "$val" ] && set -- "$@" "$v=$val"
 done
-ask "$@"
-GOT=$(reading)
-case "$GOT" in
-  none | nolimits | '') note "$GOT" ;;
-  *) save "$GOT" "$(saved_account)" ;;
-esac
+FIRST=$BIN
+for b in "$BIN" "$BIN2"; do
+  [ -n "$b" ] || continue
+  BIN=$b
+  ask "$@"
+  GOT=$(reading)
+  case "$GOT" in
+    none | nolimits | '') note "$GOT" ;;
+    *) save "$GOT" "$(saved_account)" ;;
+  esac
+done
+
+# No reading. Without a sign-in of its own Claude Code has none to give; with
+# one and still no report, it is a Claude Code from before /usage gave them.
+if [ "$WORST" = signin ]; then
+  AUTH=$(cd "$STATE" 2>/dev/null && env "$@" "$FIRST" auth status 2>/dev/null </dev/null |
+    tr -d ' \n\r\t' | sed -n 's/.*"authMethod":"\([^"]*\)".*/\1/p')
+  case "$AUTH" in
+    claude.ai) WORST=old ;;
+    *api*) WORST=nolimits ;;
+  esac
+fi
 done_with "$WORST"

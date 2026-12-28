@@ -438,7 +438,7 @@ send() { # file; prints the Portal's answer, fails when it was not taken
       status=000
     fi
   fi
-  reply=$(head -c 400 "$TMP/reply" 2>/dev/null | tr -d '\000-\037')
+  reply=$(head -c 1200 "$TMP/reply" 2>/dev/null | tr -d '\000-\037')
   case "$status" in
     2??)
       say "${reply:-sent.}$SL_NOTE"
@@ -611,6 +611,7 @@ if [ -d "$CLAUDE_DIR/projects" ]; then
           # A file read before the note of its session (a subagent file):
           # the one kind that session has, when it has only one.
           if (K[k] == "" && kinds[SID[k]] == 1) K[k] = only[SID[k]]
+          if (K[k] == "") untold++
           to = target(K[k])
           g = to "\t" bucket(T[k]) "\t" M[k]
           gi[g] += I[k]; go[g] += O[k]; gw[g] += W[k] - H[k]
@@ -627,6 +628,7 @@ if [ -d "$CLAUDE_DIR/projects" ]; then
           printf "%s[\"%s\",%.0f]", (m[a[1]]++ ? "," : ""), a[2], sb[b] > (out "/sessions." a[1])
         }
         if (routes) print 1 > (out "/routes")
+        printf "%.0f\n", untold > (out "/untold")
       }'
 fi
 
@@ -663,9 +665,13 @@ who_json() { # saved | host | api
 }
 SPLIT=0
 [ -s "$TMP/routes" ] && SPLIT=1
+# Replies from a Claude Code too old to note its sign-in: counted under the
+# sign-in above, as before.
+UNTOLD=$(sed -n 1p "$TMP/untold" 2>/dev/null)
+case "$UNTOLD" in '' | *[!0-9]*) UNTOLD=0 ;; esac
 {
   head_json "$STATUS"
-  printf ',"since":"%s","split":%s,"limitsState":"%s",' "$SINCE" "$SPLIT" "$LSTATE"
+  printf ',"since":"%s","split":%s,"untold":%s,"limitsState":"%s",' "$SINCE" "$SPLIT" "$UNTOLD" "$LSTATE"
   lists main
   # Runs under another sign-in than this one, each as its own account.
   printf ',"others":['
