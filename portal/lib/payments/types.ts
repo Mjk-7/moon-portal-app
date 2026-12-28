@@ -138,12 +138,26 @@ export interface PaySetupView extends PaySetup {
   updatedAt: string | null;
 }
 
+/**
+ * How someone's hiring company is known: an owner `picked` it, it is the
+ * company of their `onboarding`, or the portal's own company by `default`.
+ */
+export type HiringSource = 'picked' | 'onboarding' | 'default';
+
 export interface PersonPayView {
   userId: string;
   name: string;
   avatar: string | null;
   title: string | null;
   isOwner: boolean;
+  /** False for someone hired through this company who isn't a member of it. */
+  member: boolean;
+  /** The company they were hired through; their pay is linked to it. */
+  hiring: {
+    companyId: string;
+    companyName: string;
+    source: HiringSource;
+  } | null;
   setup: PaySetupView | null;
   /** The next pay date and what it pays, when they are paid. */
   next: { dueOn: string; amount: number; currency: string } | null;
@@ -254,9 +268,14 @@ export interface PaySummary {
 export interface MyPayView {
   today: string;
   summary: PaySummary;
+  /** The companies they work in, and the one they were hired through. */
   companies: Array<{
     companyId: string;
     companyName: string;
+    /** False for their hiring company when they aren't a member of it. */
+    member: boolean;
+    /** True for the company they were hired through. */
+    hiring: boolean;
     /** Set when they are Paid in this company. */
     pay: {
       amount: number;
@@ -277,6 +296,8 @@ export interface MyPayView {
 export interface MyPayHistoryView {
   today: string;
   summary: PaySummary;
+  /** Where they can claim from: as in My pay. */
+  companies: Array<{ companyId: string; companyName: string; hiring: boolean }>;
   /** Paid ones newest first, after those still to be paid. */
   payments: Array<PaymentView & { companyName: string }>;
   claims: ClaimView[];

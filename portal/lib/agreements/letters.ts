@@ -1,6 +1,7 @@
 import { db } from '@/lib/mongodb/db-client';
 import { ensureNotificationsReset } from '@/lib/notifications/server';
 import { formatDay, todayIst } from '@/lib/onboarding/meta';
+import { type Hiring, hiringCompanyOf } from '@/lib/payments/hiring';
 import { isAllowedInCompany } from '@/lib/permissions/company';
 import type { SessionUser } from '@/lib/permissions/server';
 import { getCompanyAccess, nowIso } from '@/lib/workspace/server';
@@ -262,17 +263,33 @@ async function viewsOf(requests: LetterRequest[]): Promise<LetterView[]> {
 
 /* ------------------------------ the requester ----------------------------- */
 
-/** The companies someone can ask for a letter in: the ones they're in. */
+/**
+ * The companies someone can ask for a letter in: the one they were hired
+ * through first, member of it or not (lib/payments/hiring), then the ones
+ * they're in.
+ */
 async function memberships(userId: string) {
-  const members: CompanyMember[] = await db.companyMember.findMany({
-    where: { userId, status: 'ACTIVE' },
-  });
-  const companies: Company[] = members.length
-    ? await db.company.findMany({
-        where: { id: { in: members.map((m) => m.companyId) } },
-      })
+  const [members, hiring]: [CompanyMember[], Hiring | null] = await Promise.all(
+    [
+      db.companyMember.findMany({ where: { userId, status: 'ACTIVE' } }),
+      hiringCompanyOf(userId),
+    ],
+  );
+  const ids = Array.from(
+    new Set([
+      ...(hiring ? [hiring.companyId] : []),
+      ...members.map((m) => m.companyId),
+    ]),
+  );
+  const companies: Company[] = ids.length
+    ? await db.company.findMany({ where: { id: { in: ids } } })
     : [];
-  return companies.map((c) => ({ id: c.id, name: c.name }));
+  return companies
+    .map((c) => ({ id: c.id, name: c.name }))
+    .sort(
+      (a, b) =>
+        Number(b.id === hiring?.companyId) - Number(a.id === hiring?.companyId),
+    );
 }
 
 /** Someone's own letter requests, and where they can ask. */
@@ -702,7 +719,8 @@ export async function startLetter(actor: SessionUser, raw: any) {
   const member = await db.companyMember.findFirst({
     where: { companyId, userId },
   });
-  if (!member)
+  // Someone hired through the company gets its letters, member or not.
+  if (!member && (await hiringCompanyOf(userId))?.companyId !== companyId)
     throw new AgreementError(404, 'That person isn’t in this company.');
   const at = nowIso();
   const created: LetterRequest = await db.letterRequest.create({

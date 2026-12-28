@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import {
@@ -24,6 +24,8 @@ import {
   payToText,
   type PersonPayView,
 } from '@/lib/payments/types';
+import { hasPermission } from '@/lib/permissions/matching';
+import { useWorkspace } from '@/utils/hooks/useWorkspace';
 import { PortalSdk } from '@/utils/services/PortalSdk';
 
 import {
@@ -355,6 +357,137 @@ export const PaySetupDialog = ({
 
         {s && <History log={s.log} />}
       </fieldset>
+
+      <HiringCompany
+        companyId={companyId}
+        person={person}
+        canEdit={canEdit}
+        onSaved={onSaved}
+      />
     </AdminModal>
+  );
+};
+
+/**
+ * The company they were hired through. Their pay, claims and payslips are
+ * linked to it whether or not they are a member of it, and an owner can
+ * hire them through another company instead.
+ */
+const HiringCompany = ({
+  companyId,
+  person,
+  canEdit,
+  onSaved,
+}: {
+  companyId: string;
+  person: PersonPayView;
+  canEdit: boolean;
+  onSaved: (view: PaymentsView) => void;
+}) => {
+  const { workCompanies } = useWorkspace();
+  const hiring = person.hiring;
+  const [changing, setChanging] = useState(false);
+  const [picked, setPicked] = useState(hiring?.companyId ?? companyId);
+  const [saving, setSaving] = useState(false);
+  // The form opens at the end of a long dialog: bring it into view.
+  const form = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (changing)
+      form.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [changing]);
+
+  // The companies whose payments they manage, and the one it is now.
+  const choices = useMemo(() => {
+    const list = workCompanies
+      .filter((c) => hasPermission(c.permissions, 'payments:edit'))
+      .map((c) => ({ id: c.company.id, name: c.company.name }));
+    if (hiring && !list.some((c) => c.id === hiring.companyId))
+      list.push({ id: hiring.companyId, name: hiring.companyName });
+    return list.sort((a, b) => a.name.localeCompare(b.name));
+  }, [workCompanies, hiring]);
+  const pickedName = choices.find((c) => c.id === picked)?.name ?? '';
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const res = await PortalSdk.putData('/api/payments/hiring', {
+        companyId,
+        userId: person.userId,
+        hiringCompanyId: picked,
+      });
+      toast.success(`${person.name} is hired through ${pickedName}`);
+      onSaved(res?.data);
+    } catch (err) {
+      toast.error(errorText(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="mt-5 rounded-xl border border-white/[0.07] bg-white/[0.02] px-4 py-3 auto-light:border-neutral-200 auto-light:bg-neutral-50">
+      <div className="flex flex-wrap items-center gap-3">
+        <Icon name="apartment" className="text-[20px] text-neutral-400" />
+        <div className="min-w-0 flex-1 text-sm">
+          <p className="text-neutral-200 auto-light:text-neutral-800">
+            {hiring
+              ? `Hired through ${hiring.companyName}`
+              : 'No hiring company'}
+            {!person.member && (
+              <span className="text-neutral-500"> · not a member here</span>
+            )}
+          </p>
+          <p className="text-xs text-neutral-500">
+            Their pay, claims and payslips stay with their hiring company, also
+            when they aren’t a member of it.
+          </p>
+        </div>
+        {canEdit && !changing && choices.length > 1 && (
+          <AdminButton size="sm" onClick={() => setChanging(true)}>
+            Change
+          </AdminButton>
+        )}
+      </div>
+      {changing && (
+        <div ref={form} className="mt-3 flex flex-col gap-3">
+          <Field
+            label="Hire them through"
+            hint="Changing it usually means a new set of documents to sign from that company. Their pay set-up doesn’t move: set their pay up there."
+          >
+            <NativeSelect
+              value={picked}
+              onChange={(e) => setPicked(e.target.value)}
+            >
+              {choices.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+          <div className="flex justify-end gap-2">
+            <AdminButton
+              tone="ghost"
+              size="sm"
+              onClick={() => {
+                setChanging(false);
+                setPicked(hiring?.companyId ?? companyId);
+              }}
+            >
+              Keep it
+            </AdminButton>
+            <AdminButton
+              tone="primary"
+              size="sm"
+              loading={saving}
+              disabled={!picked || picked === hiring?.companyId}
+              onClick={save}
+            >
+              Change hiring company
+            </AdminButton>
+          </div>
+        </div>
+      )}
+    </div>
   );
 };

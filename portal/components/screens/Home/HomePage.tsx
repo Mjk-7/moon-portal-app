@@ -60,7 +60,9 @@ export const HomePage = () => {
   const isTabletOrMore = useMediaQuery(media.moreTablet);
   // The Reimburse shortcut and the payments box open the same claim form.
   const [claiming, setClaiming] = useState(false);
-  const inCompany = useWorkspace().workCompanies.length > 0;
+  // In a company, or hired through one they are not a member of.
+  const [canClaim, setCanClaim] = useState(false);
+  const inCompany = useWorkspace().workCompanies.length > 0 || canClaim;
 
   if (!user) return <LoaderScreen />;
 
@@ -82,7 +84,11 @@ export const HomePage = () => {
         <div className="pt-8">
           <ToSignSection />
           <CompaniesSection />
-          <PaymentsSection claiming={claiming} onClaiming={setClaiming} />
+          <PaymentsSection
+            claiming={claiming}
+            onClaiming={setClaiming}
+            onCanClaim={setCanClaim}
+          />
           <ProjectsSection />
           <TasksSection />
         </div>

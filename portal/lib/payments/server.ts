@@ -9,6 +9,7 @@ import { requireCompanyPermission } from '@/lib/workspace/server';
 import { banksFor } from './bank';
 import { companyClaims } from './claims';
 import { notifyPaid, syncMondayTask, syncMondayTasks } from './followUps';
+import { saveHiringCompany } from './hiring';
 import {
   addDays,
   clampPayDay,
@@ -410,6 +411,16 @@ export async function paymentsView(
     banksFor(people.map((p) => p.userId)),
   ]);
   const dueByKey = new Map(upcomingDocs.map((d) => [d.key, d]));
+  // The names of the companies people were hired through.
+  const hiringIds = Array.from(
+    new Set(people.map((p) => p.hiring?.companyId).filter(Boolean)),
+  ) as string[];
+  const hiringCompanies: any[] = hiringIds.length
+    ? await db.company.findMany({ where: { id: { in: hiringIds } } })
+    : [];
+  const companyNames = new Map<string, string>(
+    hiringCompanies.map((c) => [c.id, c.name]),
+  );
 
   const peopleView: PersonPayView[] = people.map((p) => {
     const profile = byUser.get(p.userId);
@@ -427,6 +438,12 @@ export async function paymentsView(
     }
     return {
       ...p,
+      hiring: p.hiring
+        ? {
+            ...p.hiring,
+            companyName: companyNames.get(p.hiring.companyId) ?? '',
+          }
+        : null,
       setup: profile ? setupView(profile, today) : null,
       next,
       suggestion: profile?.paid ? null : (hints.get(p.userId) ?? null),
@@ -457,7 +474,8 @@ export async function saveSettings(
     ? asText(body.mondayTaskUserId, 64)
     : null;
   const people = await companyPeople(companyId);
-  if (userId && !people.some((p) => p.userId === userId))
+  // The task lives in the company, so it goes to one of its members.
+  if (userId && !people.some((p) => p.userId === userId && p.member))
     throw new PaymentError(400, 'Pick someone in the company.');
   const { settings } = await collections();
   await settings.updateOne(
@@ -467,6 +485,51 @@ export async function saveSettings(
   );
   // Open Monday tasks move to them.
   await syncMondayTasks(companyId, todayIst(), people);
+}
+
+/* ----------------------------- hiring company ----------------------------- */
+
+/**
+ * Picks the company someone was hired through (./hiring): `{ userId,
+ * hiringCompanyId }`. Whoever picks it must manage payments in that company
+ * too. Their pay set-up stays where it is: the owner sets pay up in the new
+ * company, and new agreements are usually sent from it.
+ */
+export async function saveHiring(
+  actor: SessionUser,
+  companyId: string,
+  body: Record<string, unknown>,
+) {
+  const userId = asText(body.userId, 64);
+  const target = asText(body.hiringCompanyId, 64);
+  if (!userId || !target)
+    throw new PaymentError(400, 'Pick a person and a company.');
+  const people = await companyPeople(companyId);
+  const person = people.find((p) => p.userId === userId);
+  if (!person) throw new PaymentError(404, 'They are not in this company.');
+  if (person.hiring?.companyId === target) return;
+  const ids = [target, person.hiring?.companyId].filter(Boolean) as string[];
+  const companies: any[] = await db.company.findMany({
+    where: { id: { in: ids } },
+  });
+  const company = companies.find((c) => c.id === target);
+  if (!company || company.isPersonal)
+    throw new PaymentError(404, 'Company not found.');
+  if (target !== companyId) {
+    const guard = await requireCompanyPermission(target, 'payments:edit');
+    if (guard.response)
+      throw new PaymentError(
+        403,
+        `Only someone who manages payments in ${company.name} can hire them through it.`,
+      );
+  }
+  const was = companies.find((c) => c.id === person.hiring?.companyId)?.name;
+  await saveHiringCompany(
+    userId,
+    target,
+    actor,
+    `Hiring company set to ${company.name}${was ? `, was ${was}` : ''}`,
+  );
 }
 
 /* --------------------------------- set-up --------------------------------- */

@@ -41,8 +41,10 @@ export default function ClaimScreen() {
   const { company: current } = useCompany();
   const companies = pay.data?.companies ?? [];
   const [companyId, setCompanyId] = useState<string | null>(null);
+  // The company they were hired through pays them, so it comes first.
   const picked =
     companies.find((c) => c.companyId === companyId) ??
+    companies.find((c) => c.hiring) ??
     companies.find((c) => c.companyId === current?.id) ??
     companies[0] ??
     null;
@@ -74,7 +76,7 @@ export default function ClaimScreen() {
       <Screen edgeTop={false}>
         <Notice
           title="No company to claim from"
-          body="Reimbursements are claimed from a company you work in."
+          body="Reimbursements are claimed from a company you work in or were hired through."
         />
       </Screen>
     );

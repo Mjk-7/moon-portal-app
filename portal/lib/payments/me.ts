@@ -4,6 +4,7 @@ import { MEMBER_STATUS } from '@/models/workspace';
 
 import { bankView } from './bank';
 import { claimView, paymentsOf } from './claims';
+import { hiringCompanyOf } from './hiring';
 import {
   addDays,
   nextPeriod,
@@ -28,7 +29,8 @@ import {
 
 /*
  * My pay (/user?tab=pay): what a person is paid in each company, what is
- * coming to them, their claims, and payments of the last year. Only their
+ * coming to them, their claims, and payments of the last year, in the
+ * companies they work in and the one they were hired through. Only their
  * own; amounts others are paid never show here. The same numbers fill the
  * payments box on Home, and /payments/history lists every payment ever made
  * to them with its payslip.
@@ -96,10 +98,18 @@ function myPayment(p: PaymentDoc, companyName: string) {
 
 export async function myPayView(userId: string): Promise<MyPayView> {
   const today = todayIst();
-  const members = await db.companyMember.findMany({
-    where: { userId, status: MEMBER_STATUS.ACTIVE },
-  });
-  const ids = Array.from(new Set(members.map((m: any) => m.companyId)));
+  const [members, hiring] = await Promise.all([
+    db.companyMember.findMany({
+      where: { userId, status: MEMBER_STATUS.ACTIVE },
+    }) as Promise<any[]>,
+    hiringCompanyOf(userId),
+  ]);
+  const memberOf = new Set<string>(members.map((m: any) => m.companyId));
+  // The company they were hired through pays them and takes their claims,
+  // also when they aren't a member of it (./hiring).
+  const ids = Array.from(
+    new Set([...Array.from(memberOf), ...(hiring ? [hiring.companyId] : [])]),
+  );
   const companies = ids.length
     ? await db.company.findMany({ where: { id: { in: ids } } })
     : [];
@@ -161,7 +171,13 @@ export async function myPayView(userId: string): Promise<MyPayView> {
         next: period ? { dueOn: period.dueOn, amount } : null,
       };
     }
-    return { companyId: c.id, companyName: c.name, pay };
+    return {
+      companyId: c.id,
+      companyName: c.name,
+      member: memberOf.has(c.id),
+      hiring: hiring?.companyId === c.id,
+      pay,
+    };
   });
   // The numbers are in the currency they are paid in; rupees otherwise.
   const currency =
@@ -233,6 +249,11 @@ export async function myPayHistory(userId: string): Promise<MyPayHistoryView> {
   return {
     today: view.today,
     summary: view.summary,
+    companies: view.companies.map(({ companyId, companyName, hiring }) => ({
+      companyId,
+      companyName,
+      hiring,
+    })),
     payments: [...due, ...done].map((p) =>
       myPayment(p, names.get(p.companyId) ?? ''),
     ),

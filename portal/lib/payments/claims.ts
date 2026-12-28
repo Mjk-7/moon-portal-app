@@ -11,6 +11,7 @@ import {
   notifyNewClaim,
   syncMondayTask,
 } from './followUps';
+import { hiringCompanyOf } from './hiring';
 import { isDay, longDay, mondayOnOrAfter, todayIst } from './schedule';
 import { billPrefix, checkBill, presignBillUpload } from './storage';
 import {
@@ -48,17 +49,23 @@ const CLAIM_KINDS: ClaimKind[] = ['REIMBURSEMENT', 'OTHER'];
 /** Decided claims shown in Admin > Payments for this long. */
 const DECIDED_DAYS = 120;
 
+/**
+ * A claim goes to a company the person works in, or to the one they were
+ * hired through, of which they need not be a member (./hiring).
+ */
 async function requireMember(actor: SessionUser, companyId: string) {
   const [member, company] = await Promise.all([
     getMembership(actor.id, companyId),
     db.company.findUnique({ where: { id: companyId } }),
   ]);
-  if (!member || !company) throw new PaymentError(404, 'Company not found.');
+  if (!company) throw new PaymentError(404, 'Company not found.');
   if (company.isPersonal)
     throw new PaymentError(
       400,
       'Claims are for a company, not your own space.',
     );
+  if (!member && (await hiringCompanyOf(actor.id))?.companyId !== companyId)
+    throw new PaymentError(404, 'Company not found.');
   return member;
 }
 

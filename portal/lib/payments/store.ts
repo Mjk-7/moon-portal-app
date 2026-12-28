@@ -5,6 +5,7 @@ import { db } from '@/lib/mongodb/db-client';
 import type { SessionUser } from '@/lib/permissions/server';
 import { MEMBER_STATUS } from '@/models/workspace';
 
+import { hiredThrough, type Hiring, hiringCompaniesOf } from './hiring';
 import {
   type BankDetails,
   type ClaimKind,
@@ -29,6 +30,8 @@ import {
  *   PayClaim      a reimbursement or other payment someone asked for
  *   PaySettings   one per company: who gets the Monday payments task
  *   PayBank       one per person (by user id): PAN, bank account and UPI
+ *   PayHiring     one per person an owner picked a hiring company for
+ *                 (./hiring)
  */
 
 export class PaymentError extends Error {
@@ -220,14 +223,34 @@ export interface Person {
   isOwner: boolean;
   /** When they joined the company, to find its first owner. */
   joinedAt: string;
+  /** False for someone hired through the company who isn't a member of it. */
+  member: boolean;
+  /** The company they were hired through (./hiring), when they have one. */
+  hiring: Hiring | null;
 }
 
-/** Active, real people in the company, by name. */
+/**
+ * The people a company pays, by name: its active, real members, and those
+ * hired through it who aren't members of it (./hiring), whose pay, claims
+ * and payslips stay with it.
+ */
 export async function companyPeople(companyId: string): Promise<Person[]> {
-  const members = await db.companyMember.findMany({
-    where: { companyId, status: MEMBER_STATUS.ACTIVE },
-  });
-  const ids = Array.from(new Set(members.map((m: any) => m.userId)));
+  const [members, hired] = await Promise.all([
+    db.companyMember.findMany({
+      where: { companyId, status: MEMBER_STATUS.ACTIVE },
+    }) as Promise<any[]>,
+    hiredThrough(companyId),
+  ]);
+  const memberIds = new Set<string>(members.map((m: any) => m.userId));
+  // Hired here, working elsewhere: listed like a member with no role.
+  const linked = Array.from(hired.keys())
+    .filter((userId) => !memberIds.has(userId))
+    .map((userId) => ({ userId, linked: true }) as any);
+  const rows = [...members, ...linked];
+  const ids = Array.from(new Set(rows.map((m: any) => m.userId)));
+  const hiring = await hiringCompaniesOf(
+    members.map((m: any) => m.userId).filter((id: string) => !hired.has(id)),
+  );
   const users = ids.length
     ? await db.user.findMany({
         where: { id: { in: ids } },
@@ -243,11 +266,12 @@ export async function companyPeople(companyId: string): Promise<Person[]> {
       })
     : [];
   const byId = new Map(users.map((u: any) => [u.id, u]));
-  return members
+  return rows
     .map((m: any) => {
       const u: any = byId.get(m.userId);
       if (!u || (u.status && u.status !== 'ACTIVE')) return null;
       if (u.isTestAccount || u.demoSeed) return null;
+      const source = hired.get(m.userId);
       return {
         userId: m.userId,
         name: u.name || 'Unnamed',
@@ -255,10 +279,12 @@ export async function companyPeople(companyId: string): Promise<Person[]> {
         title: m.title || u.positionTitle || null,
         isOwner: (m.roleKeys ?? []).includes('owner'),
         joinedAt: String(m.joinedAt ?? m.createdAt ?? ''),
+        member: !m.linked,
+        hiring: source ? { companyId, source } : (hiring.get(m.userId) ?? null),
       } satisfies Person;
     })
-    .filter(Boolean)
-    .sort((a: Person, b: Person) => a.name.localeCompare(b.name)) as Person[];
+    .filter((p): p is Person => !!p)
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export async function avatarsFor(userIds: string[]) {
