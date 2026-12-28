@@ -1,21 +1,25 @@
 #!/bin/sh
-# portal-claude-usage 1
+# portal-claude-usage 2
 #
 # Sends this computer's Claude Code usage to your company's Portal, so the
 # people who pay for Claude can see how it is used. It reads:
 #   - which Claude account is signed in here (claude auth status, or the
 #     account the Claude desktop app signed this session in with)
 #   - tokens per half hour and model, from Claude Code's own session files:
-#     numbers only, never prompts, replies, file names or folders
-#   - the session and weekly limit percentages the Portal status line saved
+#     numbers only, never prompts, replies, file names or folders. Runs that
+#     used an API key are sent apart from the account's own.
+#   - the session and weekly limit percentages: Claude Code's /usage numbers
+#     (claude-limits.sh, at each sync and after replies) and what the Portal
+#     status line saved
 # It never reads your Claude login tokens.
 #
 #   sh claude-usage.sh --portal https://portal.example --code CODE [--force]
 #   sh claude-usage.sh --show     print what would be sent, and send nothing
 #   sh claude-usage.sh --portal https://portal.example --setup
-#                                 only turn on the status line that saves the
-#                                 limit percentages
+#                                 only turn on the status line and the hook
+#                                 that save the limit percentages
 # To keep your own status line untouched: touch ~/.portal/no-statusline
+# To leave the hook out of Claude Code's settings: touch ~/.portal/no-hook
 #
 # Claude runs this when the Portal asks for it, at most once in 24 hours for
 # each Claude account. It updates itself from the Portal.
@@ -24,6 +28,7 @@ MARK='# portal-claude-usage '
 PORTAL_DIR="${PORTAL_HOME:-$HOME/.portal}"
 SELF="$PORTAL_DIR/claude-usage.sh"
 SLS="$PORTAL_DIR/claude-statusline.sh"
+LIM="$PORTAL_DIR/claude-limits.sh"
 
 PORTAL=
 CODE=
@@ -42,7 +47,7 @@ for arg in "$@"; do
     --show | --dry-run) SHOW=1 ;;
     --setup) SETUP_ONLY=1 ;;
     -h | --help)
-      sed -n '3,20p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '3,24p' "$0" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
   esac
@@ -128,8 +133,8 @@ case "$NOW" in
   '' | *[!0-9]*) NOW=$(awk 'BEGIN { srand(); print srand() }') ;;
 esac
 
-# 3. The status line that saves the limit percentages. Claude Code gives
-# them to a status line only, so without it the Portal shows tokens alone.
+# 3. The status line that shows the limit percentages in a terminal and
+# saves them as Claude Code hands them over.
 SL=off
 SL_NOTE=
 SETTINGS="$CLAUDE_DIR/settings.json"
@@ -207,12 +212,97 @@ with open(file, "w") as f:
   fi
 }
 setup_statusline
+
+# 3b. The hook that reads the limits after a reply (claude-limits.sh), for
+# where no status line runs: the Claude desktop app and editors.
+HOOK=off
+setup_hook() {
+  [ -f "$SETTINGS" ] && grep -q 'claude-limits.sh' "$SETTINGS" && HOOK=on
+  [ -n "$PORTAL" ] && [ "$SHOW" = 0 ] || return 0
+  if fetch "$PORTAL/claude/limits.sh" "$TMP/lim.sh" 2>/dev/null &&
+    good "$TMP/lim.sh" '# portal-claude-limits ' && ! cmp -s "$TMP/lim.sh" "$LIM"; then
+    cp "$TMP/lim.sh" "$LIM.new" && mv "$LIM.new" "$LIM"
+  fi
+  [ "$HOOK" = on ] && return 0
+  [ -s "$LIM" ] || return 0
+  if [ -f "$PORTAL_DIR/no-hook" ]; then
+    HOOK=declined
+    return 0
+  fi
+  [ -d "$CLAUDE_DIR" ] || return 0
+
+  cmd="sh '$LIM'"
+  case "$LIM" in *[\"\\\']*) return 0 ;; esac
+  entry="{\"hooks\": [{\"type\": \"command\", \"command\": \"$cmd\", \"timeout\": 10}]}"
+  theirs=0
+  [ -f "$SETTINGS" ] && grep -q '"hooks"' "$SETTINGS" && theirs=1
+
+  if [ ! -s "$SETTINGS" ] || [ "$(tr -d ' \n\r\t' <"$SETTINGS")" = '{}' ]; then
+    printf '{\n  "hooks": {"Stop": [%s]}\n}\n' "$entry" >"$SETTINGS" && HOOK=on
+  elif have node; then
+    [ -f "$SETTINGS.portal-backup" ] || cp "$SETTINGS" "$SETTINGS.portal-backup" 2>/dev/null
+    node -e '
+      const fs = require("fs");
+      const [file, cmd] = process.argv.slice(1);
+      let s;
+      try { s = JSON.parse(fs.readFileSync(file, "utf8")); } catch (e) { process.exit(3); }
+      if (!s || typeof s !== "object" || Array.isArray(s)) process.exit(3);
+      if (s.hooks != null && (typeof s.hooks !== "object" || Array.isArray(s.hooks))) process.exit(3);
+      const hooks = Object.assign({}, s.hooks);
+      const stop = Array.isArray(hooks.Stop) ? hooks.Stop.slice() : [];
+      stop.push({ hooks: [{ type: "command", command: cmd, timeout: 10 }] });
+      hooks.Stop = stop;
+      s.hooks = hooks;
+      fs.writeFileSync(file, JSON.stringify(s, null, 2) + "\n");
+    ' "$SETTINGS" "$cmd" 2>/dev/null && HOOK=on
+  elif have python3; then
+    [ -f "$SETTINGS.portal-backup" ] || cp "$SETTINGS" "$SETTINGS.portal-backup" 2>/dev/null
+    python3 -c '
+import json, sys
+file, cmd = sys.argv[1:3]
+with open(file) as f:
+    s = json.load(f)
+if not isinstance(s, dict):
+    sys.exit(3)
+hooks = s.get("hooks")
+if hooks is None:
+    hooks = {}
+if not isinstance(hooks, dict):
+    sys.exit(3)
+stop = hooks.get("Stop") if isinstance(hooks.get("Stop"), list) else []
+stop.append({"hooks": [{"type": "command", "command": cmd, "timeout": 10}]})
+hooks["Stop"] = stop
+s["hooks"] = hooks
+with open(file, "w") as f:
+    json.dump(s, f, indent=2)
+    f.write("\n")
+' "$SETTINGS" "$cmd" 2>/dev/null && HOOK=on
+  elif [ "$theirs" = 0 ]; then
+    # No JSON tool here: put the entry right after the first "{".
+    cp "$SETTINGS" "$TMP/settings.before" 2>/dev/null
+    awk -v entry="$entry" '
+      !done && (i = index($0, "{")) {
+        $0 = substr($0, 1, i) "\n  \"hooks\": {\"Stop\": [" entry "]}," substr($0, i + 1)
+        done = 1
+      }
+      { print }' "$TMP/settings.before" >"$TMP/settings.json" &&
+      [ -s "$TMP/settings.json" ] && cat "$TMP/settings.json" >"$SETTINGS" && HOOK=on
+  else
+    HOOK=other
+  fi
+}
+setup_hook
 if [ "$SETUP_ONLY" = 1 ]; then
   case "$SL" in
     on) say "the status line that saves your session and weekly limits is on ($SETTINGS)." ;;
     declined) say 'left your status line alone (~/.portal/no-statusline).' ;;
     other) say "could not add to your own status line in $SETTINGS. Install node or python3 and run this again." ;;
     *) say 'could not turn on the status line here.' ;;
+  esac
+  case "$HOOK" in
+    on) say 'the hook that reads the limits after a reply is on too, for the Claude desktop app and editors.' ;;
+    declined) say 'left the hook out (~/.portal/no-hook).' ;;
+    other) say "could not add the hook beside your own in $SETTINGS. Install node or python3 and run this again." ;;
   esac
   exit 0
 fi
@@ -278,6 +368,41 @@ else
   esac
 fi
 ACCOUNT=${UUID:-${EMAIL:-none}}
+
+# 4b. The other sign-ins this computer's session files can hold, so that each
+# run is counted under its own: Claude Code's saved sign-in (terminal runs),
+# the account an app signs its sessions in with (the desktop app), and API
+# keys. A session file says which kind of credential each run used.
+S_UUID=$(jstr "$OAUTH" accountUuid | tr -cd 'A-Za-z0-9-')
+H_UUID=
+H_EMAIL=
+H_ORG=
+if [ -n "$HOST_UUID" ]; then
+  H_UUID=$UUID
+  H_EMAIL=$EMAIL
+  H_ORG=$ORG_ID
+  # Remembered for a sync that runs in a terminal.
+  [ "$SHOW" = 0 ] &&
+    printf '%s %s %s\n' "$H_UUID" "${H_EMAIL:--}" "${H_ORG:--}" >"$STATE/host"
+elif [ -s "$STATE/host" ]; then
+  H_UUID=$(awk 'NR == 1 { print $1 }' "$STATE/host" | tr -cd 'A-Za-z0-9-')
+  H_EMAIL=$(awk 'NR == 1 && $2 != "-" { print $2 }' "$STATE/host" | tr -cd 'A-Za-z0-9@._+-')
+  H_ORG=$(awk 'NR == 1 && $3 != "-" { print $3 }' "$STATE/host" | tr -cd 'A-Za-z0-9-')
+fi
+PRIMARY_API=0
+case "$METHOD" in *[Aa][Pp][Ii]*) [ -z "$UUID" ] && PRIMARY_API=1 ;; esac
+# main: the sign-in above. saved, host, api: sent beside it, each as its own.
+T_LOGIN=main
+T_API=api
+[ "$PRIMARY_API" = 1 ] && T_API=main
+[ -n "$S_UUID" ] && [ "$S_UUID" != "$UUID" ] && T_LOGIN=saved
+# An app's sessions are the saved sign-in's until the app says otherwise.
+T_HOST=$T_LOGIN
+if [ -n "$H_UUID" ]; then
+  T_HOST=host
+  [ "$H_UUID" = "$S_UUID" ] && T_HOST=saved
+  [ "$H_UUID" = "$UUID" ] && T_HOST=main
+fi
 
 if [ ! -s "$PORTAL_DIR/device-id" ]; then
   id=$(od -An -N8 -tx1 /dev/urandom 2>/dev/null | tr -d ' \n')
@@ -347,20 +472,49 @@ if [ "$FORCE" = 0 ] && [ "$SHOW" = 0 ] && [ -s "$STATE/synced" ]; then
   fi
 fi
 
-# 6. Limit readings the status line saved, at most ten days back.
+# 6. The limits. One reading now, from Claude Code's own /usage; then every
+# reading saved in the last ten days, by that and by the status line. A
+# reading names the account it was read for; the status line's are the saved
+# sign-in's.
+if [ "$SHOW" = 0 ] && [ -s "$LIM" ]; then
+  sh "$LIM" --now >/dev/null 2>&1
+fi
+LSTATE=
+if [ -s "$STATE/limits.read" ]; then
+  LSTATE=$(awk 'NR == 1 { print $2 }' "$STATE/limits.read")
+  LWHO=$(awk 'NR == 1 { print $3 }' "$STATE/limits.read")
+  # Read, but for another account than this one.
+  [ "$LSTATE" = ok ] && [ -n "$UUID" ] && [ "$LWHO" != - ] && [ "$LWHO" != "$UUID" ] && LSTATE=other
+fi
+case "$LSTATE" in
+  ok | other | signin | nolimits | noclaude | old) ;;
+  *) LSTATE= ;;
+esac
 : >"$TMP/limits"
 for f in "$STATE/limits.log" "$STATE/limits.last"; do
   [ -f "$f" ] && cat "$f" >>"$TMP/limits"
 done
-awk -v min="$((NOW - 864000))" '
+awk -v min="$((NOW - 864000))" -v out="$TMP" -v uuid="$UUID" -v saved="$S_UUID" \
+  -v host="$H_UUID" -v papi="$PRIMARY_API" '
   function n(v) { return (v ~ /^[0-9]+(\.[0-9]+)?$/) ? v : "null" }
-  NF == 6 && $2 ~ /^[0-9]+$/ && $2 + 0 >= min + 0 && !seen[$2]++ {
-    printf "%s[%s,%s,%s,%s,%s]", (c++ ? "," : ""), $2, n($3), n($4), n($5), n($6)
-  }' "$TMP/limits" >"$TMP/limits.json"
+  (NF == 6 || NF == 7) && $2 ~ /^[0-9]+$/ && $2 + 0 >= min + 0 && !seen[$2]++ {
+    who = (NF == 7 && $7 != "-") ? $7 : saved
+    if (who == "") to = papi ? "" : "main"
+    else if (who == uuid) to = "main"
+    else if (who == saved) to = "saved"
+    else if (who == host) to = "host"
+    else to = ""
+    if (to == "") next
+    printf "%s[%s,%s,%s,%s,%s]", (c[to]++ ? "," : ""), $2, n($3), n($4), n($5), n($6) > (out "/limits." to)
+  }' "$TMP/limits"
 
 # 7. Tokens from the session files of the last days: one row per half hour
 # and model. A reply is saved once per part and again when a session is
-# resumed, so each message id counts once, with its fullest numbers.
+# resumed, so each message id counts once, with its fullest numbers. A
+# session file notes the credential its requests went out with ("login",
+# "none" when an app holds it, "key", "token", "cloud"); replies after such a
+# note are that sign-in's. Files from a Claude Code too old to note it count
+# under the sign-in above, as before.
 SINCE=$(awk -v t="$((NOW - 8 * 86400))" 'BEGIN {
   z = int(t / 86400) + 719468
   era = int(z / 146097); doe = z - era * 146097
@@ -375,8 +529,9 @@ SINCE=$(awk -v t="$((NOW - 8 * 86400))" 'BEGIN {
 }')
 if [ -d "$CLAUDE_DIR/projects" ]; then
   find "$CLAUDE_DIR/projects" -type f -name '*.jsonl' -mtime -9 \
-    -exec grep -h -e '"usage":' {} + 2>/dev/null |
-    awk -v since="$SINCE" -v out="$TMP" '
+    -exec grep -h -e '"usage":' -e '"api-request-route"' {} + 2>/dev/null |
+    awk -v since="$SINCE" -v out="$TMP" -v tlogin="$T_LOGIN" -v thost="$T_HOST" \
+      -v tapi="$T_API" '
       function lastpos(s, t,   p, q, off) {
         p = 0; off = 0
         while ((q = index(substr(s, off + 1), t)) > 0) { p = off + q; off = p }
@@ -398,6 +553,28 @@ if [ -d "$CLAUDE_DIR/projects" ]; then
       }
       function bucket(t) {
         return substr(t, 1, 14) ((substr(t, 15, 2) + 0 < 30) ? "00" : "30")
+      }
+      function laststr(s, key,   i, r, j) {
+        i = lastpos(s, "\"" key "\":\"")
+        if (!i) return ""
+        r = substr(s, i + length(key) + 4, 200)
+        j = index(r, "\"")
+        return j ? substr(r, 1, j - 1) : ""
+      }
+      # Where replies sent with this kind of credential are counted.
+      function target(kind) {
+        return kind == "login" ? tlogin : kind == "host" ? thost : kind == "api" ? tapi : "main"
+      }
+      length($0) < 400 && index($0, "\"type\":\"api-request-route\"") {
+        sid = str($0, "sessionId"); c = str($0, "credential"); pr = str($0, "provider")
+        kind = (pr != "" && pr != "anthropic") ? "api" : \
+          (c == "login") ? "login" : (c == "none") ? "host" : \
+          (c == "key" || c == "token" || c == "cloud") ? "api" : ""
+        if (sid == "" || kind == "") next
+        routes = 1
+        cur[sid] = kind
+        if (!((sid, kind) in had)) { had[sid, kind] = 1; kinds[sid]++; only[sid] = kind }
+        next
       }
       index($0, "\"type\":\"assistant\"") {
         p = lastpos($0, "\"usage\":{")
@@ -425,44 +602,83 @@ if [ -d "$CLAUDE_DIR/projects" ]; then
           O[id] = o; I[id] = i; W[id] = cw; R[id] = cr
           H[id] = (h > cw ? cw : h); M[id] = model; T[id] = t
         }
-        sid = str($0, "sessionId")
-        if (sid != "" && (!(sid in S) || t < S[sid])) S[sid] = t
+        sid = laststr($0, "sessionId")
+        if (!(id in K) || K[id] == "") { K[id] = (sid in cur) ? cur[sid] : ""; SID[id] = sid }
+        if (sid != "" && (!(sid in S) || t < S[sid])) { S[sid] = t; SK[sid] = id }
       }
       END {
         for (k in O) {
-          g = bucket(T[k]) "\t" M[k]
+          # A file read before the note of its session (a subagent file):
+          # the one kind that session has, when it has only one.
+          if (K[k] == "" && kinds[SID[k]] == 1) K[k] = only[SID[k]]
+          to = target(K[k])
+          g = to "\t" bucket(T[k]) "\t" M[k]
           gi[g] += I[k]; go[g] += O[k]; gw[g] += W[k] - H[k]
           gh[g] += H[k]; gr[g] += R[k]; gn[g]++
         }
-        n = 0
         for (g in gn) {
           split(g, a, "\t")
-          printf "%s[\"%s\",\"%s\",%.0f,%.0f,%.0f,%.0f,%.0f,%.0f]", (n++ ? "," : ""), \
-            a[1], a[2], gi[g], go[g], gw[g], gh[g], gr[g], gn[g] > (out "/tokens")
+          printf "%s[\"%s\",\"%s\",%.0f,%.0f,%.0f,%.0f,%.0f,%.0f]", (n[a[1]]++ ? "," : ""), \
+            a[2], a[3], gi[g], go[g], gw[g], gh[g], gr[g], gn[g] > (out "/tokens." a[1])
         }
-        for (sid in S) sb[bucket(S[sid])]++
-        n = 0
-        for (b in sb)
-          printf "%s[\"%s\",%.0f]", (n++ ? "," : ""), b, sb[b] > (out "/sessions")
+        for (sid in S) sb[target(K[SK[sid]]) "\t" bucket(S[sid])]++
+        for (b in sb) {
+          split(b, a, "\t")
+          printf "%s[\"%s\",%.0f]", (m[a[1]]++ ? "," : ""), a[2], sb[b] > (out "/sessions." a[1])
+        }
+        if (routes) print 1 > (out "/routes")
       }'
 fi
 
 # No Claude signed in and nothing used here: say so, and the Portal stops
 # asking this computer for a while.
 STATUS=ok
-if [ "$LOGGED_IN" = 0 ] && [ "$ACCOUNT" = none ] && [ ! -s "$TMP/tokens" ]; then
+USED=$(cat "$TMP"/tokens.* 2>/dev/null | head -c 1)
+if [ "$LOGGED_IN" = 0 ] && [ "$ACCOUNT" = none ] && [ -z "$USED" ]; then
   STATUS=nothing
 fi
 
+lists() { # main | saved | host | api
+  printf '"limits":['
+  cat "$TMP/limits.$1" 2>/dev/null
+  printf '],"tokens":['
+  cat "$TMP/tokens.$1" 2>/dev/null
+  printf '],"sessions":['
+  cat "$TMP/sessions.$1" 2>/dev/null
+  printf ']'
+}
+who_json() { # saved | host | api
+  case "$1" in
+    saved)
+      printf '{"uuid":"%s","email":"%s","orgId":"%s","orgName":"%s","plan":"%s","authMethod":"claude.ai","provider":"firstParty"}' \
+        "$S_UUID" "$(jstr "$OAUTH" emailAddress)" "$(jstr "$OAUTH" organizationUuid)" \
+        "$(jstr "$OAUTH" organizationName)" "$(jstr "$OAUTH" organizationType)"
+      ;;
+    host)
+      printf '{"uuid":"%s","email":"%s","orgId":"%s","orgName":"","plan":"","authMethod":"claude.ai","provider":"firstParty"}' \
+        "$H_UUID" "$H_EMAIL" "$H_ORG"
+      ;;
+    *) printf '{"uuid":"","email":"","orgId":"","orgName":"","plan":"","authMethod":"api_key","provider":""}' ;;
+  esac
+}
+SPLIT=0
+[ -s "$TMP/routes" ] && SPLIT=1
 {
   head_json "$STATUS"
-  printf ',"since":"%s"' "$SINCE"
-  printf ',"limits":['
-  cat "$TMP/limits.json" 2>/dev/null
-  printf '],"tokens":['
-  cat "$TMP/tokens" 2>/dev/null
-  printf '],"sessions":['
-  cat "$TMP/sessions" 2>/dev/null
+  printf ',"since":"%s","split":%s,"limitsState":"%s",' "$SINCE" "$SPLIT" "$LSTATE"
+  lists main
+  # Runs under another sign-in than this one, each as its own account.
+  printf ',"others":['
+  sep=
+  for t in saved host api; do
+    [ -s "$TMP/tokens.$t" ] || [ -s "$TMP/limits.$t" ] || continue
+    printf '%s{"account":' "$sep"
+    who_json "$t"
+    printf ','
+    lists "$t"
+    printf '}'
+    sep=,
+  done
   printf ']}\n'
 } >"$TMP/payload.json"
 
@@ -475,7 +691,7 @@ if send "$TMP/payload.json" && [ "$STATUS" = ok ]; then
   printf '%s\n%s\n' "$NOW" "$ACCOUNT" >"$STATE/synced"
   # Sent readings older than ten days are not needed here any more.
   if [ -f "$STATE/limits.log" ]; then
-    awk -v min="$((NOW - 864000))" 'NF == 6 && $2 + 0 >= min + 0' \
+    awk -v min="$((NOW - 864000))" '(NF == 6 || NF == 7) && $2 + 0 >= min + 0' \
       "$STATE/limits.log" >"$TMP/limits.keep" &&
       cat "$TMP/limits.keep" >"$STATE/limits.log"
   fi
