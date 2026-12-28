@@ -23,6 +23,7 @@ import {
   LINE_LABEL,
   type LineKind,
   METHOD_LABEL,
+  PAYER_NAME,
   payToText,
   signedAmount,
   slipTitle,
@@ -30,12 +31,15 @@ import {
 
 /*
  * Payslips and receipts. When a payment is marked paid, what the payslip
- * needs beyond the payment (the company and person as they were that day,
- * where it was paid to, pay so far this financial year) is frozen on it as
- * `slip`, the PDF is made from the two and emailed to the person. The PDF
- * is made again from the same record whenever it is opened, so it never
- * changes. Pay and trial pay get a payslip; claims and one-off payments a
- * receipt.
+ * needs beyond the payment (the person as they were that day, where it was
+ * paid to, pay so far this financial year) is frozen on it as `slip`, the
+ * PDF is made from the two and emailed to the person. The PDF is made again
+ * from the same record whenever it is opened, so it never changes. Pay and
+ * trial pay get a payslip; claims and one-off payments a receipt.
+ *
+ * Every one is from The Moon Devs (PAYER_NAME), whichever company the
+ * person works in: the PDF and the email never name that company. That holds
+ * for a slip frozen under another name too, when it is opened again.
  */
 
 /* ------------------------------- the record ------------------------------- */
@@ -51,8 +55,7 @@ const PAY_KINDS = ['SALARY', 'TRIAL'];
 /** What the slip says beyond the payment, as things are now. */
 export async function slipSnapshot(p: PaymentDoc): Promise<SlipSnapshot> {
   const { payments, banks } = await collections();
-  const [company, user, member, hire, bank] = await Promise.all([
-    db.company.findUnique({ where: { id: p.companyId } }),
+  const [user, member, hire, bank] = await Promise.all([
     p.userId
       ? db.user.findFirst({
           where: { id: p.userId },
@@ -77,9 +80,9 @@ export async function slipSnapshot(p: PaymentDoc): Promise<SlipSnapshot> {
   let yearToDate: SlipSnapshot['yearToDate'] = null;
   if (p.userId && PAY_KINDS.includes(p.kind)) {
     const from = fyStart(paidOn);
+    // One payer, so pay from every company they work in counts.
     const paid = await payments
       .find({
-        companyId: p.companyId,
         userId: p.userId,
         kind: { $in: PAY_KINDS as PaymentDoc['kind'][] },
         status: 'PAID',
@@ -96,9 +99,7 @@ export async function slipSnapshot(p: PaymentDoc): Promise<SlipSnapshot> {
   return {
     number: p.slip?.number ?? slipNumber(p),
     madeAt: nowIso(),
-    company: {
-      name: (hire as any)?.terms?.companyName || company?.name || 'Company',
-    },
+    company: { name: PAYER_NAME },
     person: {
       name: (hire as any)?.details?.legalName || user?.name || p.name,
       title:
@@ -160,24 +161,24 @@ async function emailSlip(p: PaymentDoc & { slip: SlipSnapshot }) {
   const first = p.slip.person.name.split(/\s+/)[0] || 'there';
   const lines = [
     `Hi ${first},`,
-    `${p.slip.company.name} has paid you ${money}${p.paid ? ` on ${longDay(p.paid.on)}` : ''}: ${p.label}.`,
+    `${PAYER_NAME} has paid you ${money}${p.paid ? ` on ${longDay(p.paid.on)}` : ''}: ${p.label}.`,
     `Your ${title.toLowerCase()} is attached. You can also find it any time in the Portal under Your page > Pay.`,
   ];
   const text = lines.join('\n\n');
   const esc = (s: string) =>
     s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const html = `<!doctype html><html><body style="margin:0;padding:24px 12px;background:#f4f5f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"><div style="max-width:520px;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden;color:#18181b"><div style="background:#0f1f38;color:#fff;padding:18px 24px;font-size:13px;letter-spacing:.08em;text-transform:uppercase">${esc(p.slip.company.name)} · ${esc(title)}</div><div style="padding:24px;font-size:15px;line-height:1.6">${lines
+  const html = `<!doctype html><html><body style="margin:0;padding:24px 12px;background:#f4f5f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"><div style="max-width:520px;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden;color:#18181b"><div style="background:#0f1f38;color:#fff;padding:18px 24px;font-size:13px;letter-spacing:.08em;text-transform:uppercase">${esc(PAYER_NAME)} · ${esc(title)}</div><div style="padding:24px;font-size:15px;line-height:1.6">${lines
     .map((l) => `<p style="margin:0 0 14px">${esc(l)}</p>`)
     .join(
       '',
-    )}<p style="margin:18px 0 0;font-size:26px;font-weight:700;color:#0f1f38">${esc(money)}</p><p style="margin:2px 0 0;font-size:12px;color:#6b6b73">${esc(p.slip.number)}</p></div></div><p style="max-width:520px;margin:12px auto 0;font-size:11px;color:#8a8a93;text-align:center">Sent by ${esc(p.slip.company.name)} through the Portal.</p></body></html>`;
+    )}<p style="margin:18px 0 0;font-size:26px;font-weight:700;color:#0f1f38">${esc(money)}</p><p style="margin:2px 0 0;font-size:12px;color:#6b6b73">${esc(p.slip.number)}</p></div></div><p style="max-width:520px;margin:12px auto 0;font-size:11px;color:#8a8a93;text-align:center">Sent by ${esc(PAYER_NAME)} through the Portal.</p></body></html>`;
   const bytes = await buildSlipPdf(p, p.slip);
   const res = await sendEmail(
     {
-      from: fromHeader(address, p.slip.company.name),
+      from: fromHeader(address, PAYER_NAME),
       to,
-      subject: `${title} ${p.slip.number}: ${money} from ${p.slip.company.name}`,
-      text: `${text}\n\n--\nSent by ${p.slip.company.name} through the Portal.`,
+      subject: `${title} ${p.slip.number}: ${money} from ${PAYER_NAME}`,
+      text: `${text}\n\n--\nSent by ${PAYER_NAME} through the Portal.`,
       html,
       tags: [
         { name: 'source', value: 'portal-payments' },
@@ -321,7 +322,7 @@ export async function buildSlipPdf(
   });
   const title = slipTitle(p.kind);
   doc.setTitle(`${title} ${slip.number}`);
-  doc.setAuthor(slip.company.name);
+  doc.setAuthor(PAYER_NAME);
   doc.setCreator('Portal');
   doc.setProducer('Portal payments');
   const made = new Date(slip.madeAt);
@@ -373,7 +374,7 @@ export async function buildSlipPdf(
     height: 104,
     color: NAVY,
   });
-  text(slip.company.name, MX, A4.h - 58, {
+  text(PAYER_NAME, MX, A4.h - 58, {
     size: 17,
     bold: true,
     color: WHITE,

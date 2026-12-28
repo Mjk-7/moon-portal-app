@@ -3,12 +3,14 @@
 import { useMediaQuery } from '@mui/material';
 import dayjs from 'dayjs';
 import Link from 'next/link';
+import { useState } from 'react';
 import { Toaster } from 'sonner';
 
 import { LoaderScreen } from '@/components/elements/Loaders';
 import media from '@/styles/media';
 import { APP_ROUTES } from '@/utils/constants/appInfo';
 import { useUser } from '@/utils/hooks/useUser';
+import { useWorkspace } from '@/utils/hooks/useWorkspace';
 
 import { ToSignSection } from '../Documents/MyDocuments';
 import { CompaniesSection } from './CompaniesSection';
@@ -16,6 +18,7 @@ import { DailySection } from './DailySection';
 import { HolidayReviewCard } from './HolidayReviewCard';
 import { InWorkSection } from './InWorkSection';
 import { LeaderboardSection } from './LeaderboardSection';
+import { PaymentsSection } from './PaymentsSection';
 import { ProfileSection } from './ProfileSection';
 import { ProjectsSection } from './ProjectsSection';
 import { ShortcutsSection } from './ShortcutsSection';
@@ -55,6 +58,9 @@ const FocusMode = () => {
 export const HomePage = () => {
   const { user } = useUser();
   const isTabletOrMore = useMediaQuery(media.moreTablet);
+  // The Reimburse shortcut and the payments box open the same claim form.
+  const [claiming, setClaiming] = useState(false);
+  const inCompany = useWorkspace().workCompanies.length > 0;
 
   if (!user) return <LoaderScreen />;
 
@@ -66,7 +72,9 @@ export const HomePage = () => {
         <div className="flex w-full flex-col pb-2 pt-3 md:py-0">
           {!isTabletOrMore && <FocusMode />}
         </div>
-        <ShortcutsSection />
+        <ShortcutsSection
+          onReimburse={inCompany ? () => setClaiming(true) : undefined}
+        />
         <HolidayReviewCard user={user} />
         <StartSection />
       </div>
@@ -74,6 +82,7 @@ export const HomePage = () => {
         <div className="pt-8">
           <ToSignSection />
           <CompaniesSection />
+          <PaymentsSection claiming={claiming} onClaiming={setClaiming} />
           <ProjectsSection />
           <TasksSection />
         </div>

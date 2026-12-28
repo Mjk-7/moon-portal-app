@@ -173,6 +173,7 @@ function RootStack() {
           <Stack.Screen name="documents" options={{ title: 'Documents' }} />
           <Stack.Screen name="policies" options={{ title: 'Company policies' }} />
           <Stack.Screen name="snap-bill" options={{ title: 'Snap a bill' }} />
+          <Stack.Screen name="claim" options={{ title: 'Claim a reimbursement' }} />
           <Stack.Screen
             name="signature"
             options={{ ...sheet, title: 'Your signature', sheetAllowedDetents: [0.75, 1] }}
