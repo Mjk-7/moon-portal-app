@@ -10,6 +10,9 @@ import { PortalSdk } from '@/utils/services/PortalSdk';
 
 import { Icon } from '../../Admin/shared/AdminUI';
 import type { ProjectRow } from '../../Admin/Workspace/AdminProjects';
+import { AddAddon } from '../addons/AddAddon';
+import { ProjectAddons } from '../addons/ProjectAddons';
+import { useAddons, useConnectResult } from '../addons/useAddons';
 import { goalBars } from './ProjectHome';
 import { SectionShell } from './SectionShell';
 
@@ -129,15 +132,20 @@ const KpiTile = ({
  * The numbers that say whether the project is working, worked out from what
  * people already do here: tasks finished, finished on time, goals met,
  * people active and work logged, week by week for the last 8 weeks. Target
- * goals (a number to reach) show how close they are.
+ * goals (a number to reach) show how close they are. Above them are the
+ * addons its leads add: a channel, repo or account with its own numbers.
  */
 export const KpiSection = ({
   project,
   tasks,
+  isLead,
 }: {
   project: ProjectRow;
   tasks: Task[];
+  isLead: boolean;
 }) => {
+  const { addons, failed, reading, add, remove } = useAddons(project.id);
+  useConnectResult();
   const [points, setPoints] = useState<Point[] | null>(null);
   const color = project.color || '#38bdf8';
 
@@ -209,8 +217,23 @@ export const KpiSection = ({
     <SectionShell
       icon="monitoring"
       title="KPI"
-      description="Whether the project is working, week by week for the last 8 weeks. Worked out from the tasks, goals and work logged here."
+      description="Whether the project is working: the addons its leads add, and the last 8 weeks worked out from the tasks, goals and work logged here."
+      actions={isLead && <AddAddon onAdd={add} />}
     >
+      {failed && (
+        <p className="mb-3 text-xs text-amber-300 auto-light:text-amber-700">
+          The addons could not be loaded. Open this tab again to retry.
+        </p>
+      )}
+      {!!addons?.length && (
+        <ProjectAddons
+          projectId={project.id}
+          addons={addons}
+          reading={reading}
+          isLead={isLead}
+          onRemove={remove}
+        />
+      )}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <KpiTile
           label="Tasks finished this week"

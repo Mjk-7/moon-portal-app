@@ -39,6 +39,10 @@
     {
       "path": "/api/cron/policies",
       "schedule": "30 3 * * *"
+    },
+    {
+      "path": "/api/cron/project-addons",
+      "schedule": "30 1 * * *"
     }
   ]
 }

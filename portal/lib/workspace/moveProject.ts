@@ -25,7 +25,7 @@ async function projectTree(project: Project) {
 
 /**
  * Moves a project, with its sub-projects, to another company. Its goals,
- * tasks, schedules, results and points go with it; it leaves
+ * tasks, schedules, results, KPI addons and points go with it; it leaves
  * its old parent. Steps of plans in the old company that named it keep their
  * tasks but lose the project, since a plan's projects are its company's.
  */
@@ -50,6 +50,7 @@ export async function moveProject(project: Project, companyId: string) {
     }),
     db.projectResult.updateMany({ where, data: { companyId } }),
     db.projectPage.updateMany({ where, data: { companyId } }),
+    db.projectAddon.updateMany({ where, data: { companyId } }),
     db.pointEntry.updateMany({ where, data: { companyId } }),
   ]);
 

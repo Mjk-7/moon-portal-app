@@ -921,6 +921,7 @@ export const ProjectPage = ({ projectId }: { projectId: string }) => {
   const nestedCount = deleting ? descendantIds(all, deleting.id).size : 0;
   const isDoc = view === 'objective' || (view === 'pages' && !!page);
   const openPlan = linkedPlans?.find((p) => p.id === planId) ?? null;
+  const isLead = !!me && (project.leadIds ?? []).includes(me);
 
   const content = (() => {
     switch (view) {
@@ -941,7 +942,7 @@ export const ProjectPage = ({ projectId }: { projectId: string }) => {
           />
         ) : null;
       case 'kpi':
-        return <KpiSection project={project} tasks={tasks} />;
+        return <KpiSection project={project} tasks={tasks} isLead={isLead} />;
       case 'pages':
         return page ? (
           <PageDoc
@@ -1065,7 +1066,6 @@ export const ProjectPage = ({ projectId }: { projectId: string }) => {
     project.brandKit as BrandKit | null | undefined,
     isCore ? companyRecord?.brandKit : null,
   );
-  const isLead = !!me && (project.leadIds ?? []).includes(me);
   const parent = data.tree?.find((p) => p.id === project.parentId);
   const status =
     PROJECT_STATUS_META[project.status] ?? PROJECT_STATUS_META.ACTIVE;

@@ -1,3 +1,4 @@
+export * from './addons';
 export * from './agreements';
 export * from './connections';
 export * from './docMarkdown';

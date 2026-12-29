@@ -106,6 +106,9 @@ export const modelMetaMap = defineModelRegistry({
   importedDocument: { collection: 'ImportedDocument' },
   policyRollout: { collection: 'PolicyRollout' },
   letterRequest: { collection: 'LetterRequest' },
+  // Boxes on a project's KPI tab, and their totals over the last 30 days.
+  projectAddon: { collection: 'ProjectAddon' },
+  addonReading: { collection: 'AddonReading' },
 });
 
 export type ModelName = keyof typeof modelMetaMap;

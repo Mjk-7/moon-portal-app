@@ -1,3 +1,4 @@
+import { removeAddons } from '@/lib/addons/remove';
 import { db } from '@/lib/mongodb/db-client';
 import {
   PERSONAL_COMPANY_ID as LEGACY_PERSONAL_ID,
@@ -279,7 +280,8 @@ export const PERSONAL_ONLY_YOU =
 /**
  * When a person is deleted, their PERSONAL goes with everything in it: its
  * tasks (through `deleteTask`, which takes their points too), plans,
- * pages, goal schedules and tallies, results and the company itself.
+ * pages, goal schedules and tallies, results, KPI addons with their
+ * sign-ins and the company itself.
  */
 export async function deletePersonalSpace(
   userId: string,
@@ -297,6 +299,7 @@ export async function deletePersonalSpace(
     await db.taskSchedule.deleteMany({ where });
     await db.goalTally.deleteMany({ where });
     await db.projectResult.deleteMany({ where });
+    await removeAddons(where);
     await db.project.deleteMany({ where });
     await db.companyMember.deleteMany({ where });
     await db.companyRole.deleteMany({ where });
