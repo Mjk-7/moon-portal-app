@@ -1,5 +1,10 @@
 import { AGENT_META } from '@/lib/hiring/agents';
-import { AgentError, claimRun, reportRun } from '@/lib/hiring/agents/server';
+import {
+  AgentError,
+  claimRun,
+  leadsRole,
+  reportRun,
+} from '@/lib/hiring/agents/server';
 import { db } from '@/lib/mongodb/db-client';
 import type {
   HiringAgentRun,
@@ -73,10 +78,13 @@ export const HIRING_AGENT_TOOLS: Tool[] = [
     visible: canRun,
     run: async (user, args, context) => {
       const company = await findCompany(user, args?.company, 'hiring:edit');
-      const { run, busy } = await claimRun({
-        companyId: company.id,
-        ownerId: user.id,
-      });
+      const owner = { companyId: company.id, ownerId: user.id };
+      if (!(await leadsRole(owner)))
+        return {
+          run: null,
+          note: 'They don’t lead a role here, so they have no agents to run.',
+        };
+      const { run, busy } = await claimRun(owner);
       return {
         run: run ? await runView(run) : null,
         ...(busy && { note: 'Another run is under way. Nothing to do now.' }),

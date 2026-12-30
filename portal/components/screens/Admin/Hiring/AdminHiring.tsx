@@ -14,6 +14,7 @@ import {
   JOB_OPENING_STATUS,
 } from '@/models/hiring';
 import { APP_ROUTES } from '@/utils/constants/appInfo';
+import { useUser } from '@/utils/hooks/useUser';
 import {
   useWorkspace,
   type WorkspaceCompany,
@@ -386,6 +387,7 @@ export const AdminHiring = ({
   showAdminLink?: boolean;
 }) => {
   const router = useRouter();
+  const { user } = useUser();
   const { hiringCompanies, can, loading: workspaceLoading } = useWorkspace();
   const companyId = spaceCompanies.some(
     (c) => c.company.id === selectedCompanyId,
@@ -491,6 +493,22 @@ export const AdminHiring = ({
 
   const opening = openings.find((o) => o.id === openingId) ?? null;
   const canEdit = can(companyId, 'hiring:edit');
+  // Agents are for hiring leads. The list leaves archived openings out.
+  const leadsRole =
+    openingsFor === companyId &&
+    !!user?.id &&
+    openings.some((o) => o.hiringLeadId === user.id);
+
+  // A link to Agents opens Candidates for anyone who leads no role.
+  useEffect(() => {
+    if (
+      view === 'agents' &&
+      user?.id &&
+      openingsFor === companyId &&
+      !leadsRole
+    )
+      switchView('candidates');
+  }, [view, user?.id, openingsFor, companyId, leadsRole, switchView]);
 
   /* ----------------------------- data loading ----------------------------- */
 
@@ -917,7 +935,7 @@ export const AdminHiring = ({
         item('interviews'),
         item('pool'),
         item('funnel'),
-        item('agents'),
+        ...(leadsRole ? [item('agents')] : []),
       ],
     });
     groups.push({
@@ -1172,7 +1190,13 @@ export const AdminHiring = ({
             }}
           />
         ) : view === 'agents' ? (
-          <HiringAgents key={companyId} {...sectionProps} />
+          leadsRole ? (
+            <HiringAgents key={companyId} {...sectionProps} />
+          ) : (
+            <Panel>
+              <SkeletonRows rows={4} />
+            </Panel>
+          )
         ) : view === 'emails' ? (
           <HiringEmails {...sectionProps} />
         ) : view === 'sources' ? (

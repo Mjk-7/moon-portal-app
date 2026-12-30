@@ -54,6 +54,19 @@ export interface AgentOwner {
   ownerId: string;
 }
 
+/**
+ * Whether they lead a role in the company, archived ones aside. The Agents
+ * page is for hiring leads only.
+ */
+export const leadsRole = async (owner: AgentOwner): Promise<boolean> =>
+  !!(await db.jobOpening.findFirst({
+    where: {
+      companyId: owner.companyId,
+      hiringLeadId: owner.ownerId,
+      status: { notIn: [JOB_OPENING_STATUS.ARCHIVED] },
+    },
+  }));
+
 const holidaysOf = async (companyId: string): Promise<Holiday[]> =>
   (await loadPolicies(companyId)).leave.content.holidays ?? [];
 
