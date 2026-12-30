@@ -271,6 +271,12 @@ export function stageFromText(value: unknown): APPLICATION_STAGE | null {
     return APPLICATION_STAGE.REJECTED;
   if (/hired|joined|onboard|offer\s*accepted/.test(text))
     return APPLICATION_STAGE.HIRED;
+  if (
+    /final\s*review|interviewed|interview\s*(done|completed?)|(awaiting|pending)\s*(final\s*)?decision|decision\s*pending/.test(
+      text,
+    )
+  )
+    return APPLICATION_STAGE.FINAL_REVIEW;
   if (/offer/.test(text)) return APPLICATION_STAGE.OFFER;
   if (/interview|round|call\b|meeting/.test(text))
     return APPLICATION_STAGE.INTERVIEW;

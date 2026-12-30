@@ -56,6 +56,7 @@ import {
   type ApplicationRow,
   type ComposeOpening,
   EMAIL_STATUS_META,
+  finalReviewSince,
   type HiringSectionProps,
   OPENING_STATUS_META,
   type OpeningRow,
@@ -307,6 +308,12 @@ const ApplicantCard = ({
         {timeAgo(application.submittedAt)}
         {application.lastEmail && <EmailMark email={application.lastEmail} />}
       </p>
+      {finalReviewSince(application) && (
+        <span className="mr-1.5 mt-1.5 inline-flex items-center gap-1 rounded-md bg-fuchsia-500/10 px-1.5 py-0.5 text-[10px] text-fuchsia-300">
+          <Icon name="hourglass_top" className="text-[12px]" />
+          Moved here {timeAgo(finalReviewSince(application))}
+        </span>
+      )}
       {application.taskSubmission ? (
         <span className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[10px] text-emerald-300">
           <Icon name="task_alt" className="text-[12px]" />
