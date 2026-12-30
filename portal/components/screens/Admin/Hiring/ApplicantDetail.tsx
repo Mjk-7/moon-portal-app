@@ -862,6 +862,7 @@ export const ApplicantDetail = ({
         )}
 
         {(application.stage === APPLICATION_STAGE.INTERVIEW ||
+          application.stage === APPLICATION_STAGE.FINAL_REVIEW ||
           (application.scorecards ?? []).length > 0) && (
           <Field label="Scorecards">
             <div className="flex flex-col gap-3">

@@ -108,6 +108,8 @@ interface OpeningDigest {
   onTask: number;
   pastDue: number;
   interview: number;
+  /** Interviewed, waiting for a decision. */
+  finalReview: number;
 }
 
 export interface LeadDigest {
@@ -172,6 +174,7 @@ export async function buildDigests(now = new Date()): Promise<LeadDigest[]> {
             APPLICATION_STAGE.TASK,
             APPLICATION_STAGE.TASK_REVIEW,
             APPLICATION_STAGE.INTERVIEW,
+            APPLICATION_STAGE.FINAL_REVIEW,
             APPLICATION_STAGE.OFFER,
           ],
         },
@@ -267,6 +270,7 @@ export async function buildDigests(now = new Date()): Promise<LeadDigest[]> {
           return !!due && due < now;
         }).length,
         interview: inStage(APPLICATION_STAGE.INTERVIEW).length,
+        finalReview: inStage(APPLICATION_STAGE.FINAL_REVIEW).length,
       };
     });
     const interviews: Interview[] = bookings
@@ -338,6 +342,7 @@ const openingLine = (r: OpeningDigest) =>
     r.pastDue && `${r.pastDue} past due`,
     r.review.length && `${r.review.length} to review`,
     r.interview && `${r.interview} in interview`,
+    r.finalReview && `${r.finalReview} in final review`,
   ]
     .filter(Boolean)
     .join(' · ') || 'No one in progress';
@@ -397,6 +402,7 @@ const PIPELINE: Array<{
   { label: 'on task', shade: '#a3a3a3', count: (r) => r.onTask },
   { label: 'to review', shade: '#16a34a', count: (r) => r.review.length },
   { label: 'interview', shade: '#4ade80', count: (r) => r.interview },
+  { label: 'final review', shade: '#bbf7d0', count: (r) => r.finalReview },
 ];
 
 export function digestHtml(d: LeadDigest, origin = portalOrigin()) {

@@ -33,6 +33,8 @@ export enum APPLICATION_STAGE {
   /** The candidate sent their task back; it waits for the team to review. */
   TASK_REVIEW = 'TASK_REVIEW',
   INTERVIEW = 'INTERVIEW',
+  /** Interviewed; waits for the team to decide on an offer. */
+  FINAL_REVIEW = 'FINAL_REVIEW',
   OFFER = 'OFFER',
   HIRED = 'HIRED',
   REJECTED = 'REJECTED',
