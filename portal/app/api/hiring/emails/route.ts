@@ -1,5 +1,7 @@
 import type { NextRequest } from 'next/server';
 
+import { DAILY_EMAIL_LIMIT } from '@/lib/hiring/agents';
+import { emailsSentToday } from '@/lib/hiring/agents/server';
 import {
   deliverHiringEmails,
   HiringSendError,
@@ -91,6 +93,7 @@ export async function GET(request: NextRequest) {
  * `subject` and `body` may hold {{placeholders}}. Each applicant who was
  * emailed is moved to `moveTo` when it is given. `sendId` is made by the
  * client once per message, so repeating a request never sends twice.
+ * `capDaily: true` refuses a send that would pass the day's email limit.
  */
 export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));
@@ -111,6 +114,15 @@ export async function POST(request: Request) {
   );
   if (response || !user)
     return response ?? fail(401, 'Authentication required.');
+
+  if (body.capDaily === true) {
+    const sentToday = await emailsSentToday(companyIds[0]);
+    if (sentToday + applications.length > DAILY_EMAIL_LIMIT)
+      return fail(
+        409,
+        `That would pass ${DAILY_EMAIL_LIMIT} emails in one day: ${sentToday} went out today. Send the rest tomorrow.`,
+      );
+  }
 
   try {
     return ok(

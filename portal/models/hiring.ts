@@ -399,9 +399,87 @@ export type HiringSkill = Loose<
   }
 >;
 
+/** The agents a hiring lead runs from the Agents page. */
+export type HiringAgentKey = 'SCREENING' | 'TASK_REVIEW' | 'WELLFOUND';
+
+/** When an agent runs by itself, and on whom. Working days only. */
+export interface HiringAgentSchedule {
+  on: boolean;
+  /** HH:mm in the portal's time zone. */
+  time: string;
+  /** Empty means every role the lead has open. */
+  openingIds: string[];
+  /** The most people per run; null takes everyone waiting. */
+  limit: number | null;
+  /** The last YYYY-MM-DD an automatic run was made for (or passed over). */
+  lastDay?: Nullable<string>;
+}
+
+/** One hiring lead's agent settings in one company. */
+export type HiringAgentSetup = Loose<
+  BaseModel & {
+    companyId: string;
+    ownerId: string;
+    schedules: Partial<Record<HiringAgentKey, HiringAgentSchedule>>;
+    /** When the lead's computer last asked for runs. */
+    checkedAt?: Nullable<string>;
+  }
+>;
+
+export type HiringAgentVerdict = 'YES' | 'MAYBE' | 'NO' | 'UNSURE';
+
+/** What an agent thought of one applicant. It only recommends. */
+export interface HiringAgentResult {
+  applicationId: string;
+  verdict: HiringAgentVerdict;
+  reason: string;
+  /** Task review only, out of 10. */
+  score?: Nullable<number>;
+  at: string;
+}
+
+/** Someone an agent found but could not add, e.g. with no email. */
+export interface HiringAgentLeftOut {
+  name: string;
+  role?: Nullable<string>;
+  reason: string;
+}
+
+export type HiringAgentRunStatus =
+  | 'QUEUED'
+  | 'RUNNING'
+  | 'DONE'
+  | 'FAILED'
+  | 'CANCELLED';
+
+/** One run of an agent: asked for here, done by Claude on their computer. */
+export type HiringAgentRun = Loose<
+  BaseModel & {
+    companyId: string;
+    ownerId: string;
+    agent: HiringAgentKey;
+    trigger: 'MANUAL' | 'AUTO';
+    status: HiringAgentRunStatus;
+    openingIds: string[];
+    limit: number | null;
+    /** Who to look at, oldest first. Empty for imports. */
+    applicationIds: string[];
+    /** What it is doing now, in a few words. */
+    step?: Nullable<string>;
+    results: HiringAgentResult[];
+    leftOut: HiringAgentLeftOut[];
+    summary?: Nullable<string>;
+    queuedAt: string;
+    startedAt?: Nullable<string>;
+    finishedAt?: Nullable<string>;
+  }
+>;
+
 export const jobOpeningSchemas = createCrudSchemas<JobOpening>();
 export const jobApplicationSchemas = createCrudSchemas<JobApplication>();
 export const hiringEmailTemplateSchemas =
   createCrudSchemas<HiringEmailTemplate>();
 export const hiringEmailSchemas = createCrudSchemas<HiringEmail>();
 export const hiringSkillSchemas = createCrudSchemas<HiringSkill>();
+export const hiringAgentSetupSchemas = createCrudSchemas<HiringAgentSetup>();
+export const hiringAgentRunSchemas = createCrudSchemas<HiringAgentRun>();

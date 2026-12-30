@@ -91,6 +91,8 @@ export const EmailComposer = ({
   companyId,
   companyName,
   role,
+  roleOf,
+  capDaily = false,
   hiringLead,
   replyToLead: openingReplyToLead,
   recipients: initialRecipients,
@@ -105,6 +107,10 @@ export const EmailComposer = ({
   companyName: string;
   /** The opening's title, for {{role}}. */
   role: string;
+  /** Each applicant's own role, when they come from several openings. */
+  roleOf?: (application: ApplicationRow) => string;
+  /** Refuses a send that would pass the day's email limit. */
+  capDaily?: boolean;
   /** The opening's hiring lead, when it has one. */
   hiringLead: { id: string; name: string; email?: string | null } | null;
   /** The opening's setting, which each email starts from. */
@@ -333,6 +339,7 @@ export const EmailComposer = ({
 
   const previewFor =
     recipients.find((r) => r.id === previewId) ?? recipients[0] ?? null;
+  const previewRole = previewFor && roleOf ? roleOf(previewFor) : role;
   const preview = useMemo(
     () =>
       previewFor
@@ -340,7 +347,7 @@ export const EmailComposer = ({
             { subject, body },
             emailVariables({
               name: previewFor.name,
-              role,
+              role: previewRole,
               company: companyName,
               sender: user?.name ?? '',
               email: previewFor.email,
@@ -353,7 +360,15 @@ export const EmailComposer = ({
             }),
           )
         : null,
-    [previewFor, subject, body, role, companyName, user?.name, meetingLink],
+    [
+      previewFor,
+      subject,
+      body,
+      previewRole,
+      companyName,
+      user?.name,
+      meetingLink,
+    ],
   );
   // Mirrors the server: no lead means replies come back to the sender.
   const replyToLine = replyToLead
@@ -396,6 +411,7 @@ export const EmailComposer = ({
         moveTo: moveTo || null,
         replyToLead,
         meetingLinkFrom: needsMeetingLink ? meetingFrom : null,
+        ...(capDaily && { capDaily: true }),
       });
       const data: SendResult = res.data;
       onSent(data);

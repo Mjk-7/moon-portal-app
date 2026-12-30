@@ -48,6 +48,7 @@ import {
 import { errorText, NeedsCompany } from '../Workspace/shared';
 import { ApplicantDetail } from './ApplicantDetail';
 import { EmailComposer } from './EmailComposer';
+import { HiringAgents } from './HiringAgents';
 import { HiringCandidates } from './HiringCandidates';
 import { HiringEmails } from './HiringEmails';
 import { HiringFunnel } from './HiringFunnel';
@@ -108,6 +109,13 @@ const VIEW_META = {
     icon: 'filter_alt',
     title: 'Funnel and timing',
     subtitle: 'Where candidates drop off, and how long each stage takes.',
+  },
+  agents: {
+    label: 'Agents',
+    icon: 'smart_toy',
+    title: 'Your agents',
+    subtitle:
+      'Run one now, set when it runs by itself, and decide who moves forward.',
   },
   opening: {
     label: 'Opening',
@@ -205,6 +213,8 @@ type ExternalCompose = {
   recipients: ApplicationRow[];
   opening: ComposeOpening;
   template?: string | null;
+  roleOf?: (application: ApplicationRow) => string;
+  capDaily?: boolean;
   onSent?: (applications: ApplicationRow[]) => void;
 };
 
@@ -907,6 +917,7 @@ export const AdminHiring = ({
         item('interviews'),
         item('pool'),
         item('funnel'),
+        item('agents'),
       ],
     });
     groups.push({
@@ -1160,6 +1171,8 @@ export const AdminHiring = ({
               switchView('opening');
             }}
           />
+        ) : view === 'agents' ? (
+          <HiringAgents key={companyId} {...sectionProps} />
         ) : view === 'emails' ? (
           <HiringEmails {...sectionProps} />
         ) : view === 'sources' ? (
@@ -1686,6 +1699,8 @@ export const AdminHiring = ({
           hiringLead={leadFor(externalCompose.opening.hiringLeadId)}
           users={users}
           initialTemplate={externalCompose.template ?? null}
+          roleOf={externalCompose.roleOf}
+          capDaily={externalCompose.capDaily}
           replyToLead={externalCompose.opening.replyToLead ?? true}
           recipients={externalCompose.recipients}
           canEditTemplates={canEdit}

@@ -90,6 +90,9 @@ export const modelMetaMap = defineModelRegistry({
   hiringEmailTemplate: { collection: 'HiringEmailTemplate' },
   hiringEmail: { collection: 'HiringEmail' },
   hiringSkill: { collection: 'HiringSkill' },
+  // A hiring lead's agents: their schedule, and each run with its results.
+  hiringAgentSetup: { collection: 'HiringAgentSetup' },
+  hiringAgentRun: { collection: 'HiringAgentRun' },
   meetProfile: { collection: 'MeetProfile' },
   meetBooking: { collection: 'MeetBooking' },
   onboarding: { collection: 'Onboarding' },

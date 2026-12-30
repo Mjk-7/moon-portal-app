@@ -251,6 +251,10 @@ export interface HiringSectionProps {
     recipients: ApplicationRow[];
     opening: ComposeOpening;
     template?: string | null;
+    /** Each applicant's own role, when they come from several openings. */
+    roleOf?: (application: ApplicationRow) => string;
+    /** Refuses a send that would pass the day's email limit. */
+    capDaily?: boolean;
     /** Called with the updated applicants once sent. */
     onSent?: (applications: ApplicationRow[]) => void;
   }) => void;

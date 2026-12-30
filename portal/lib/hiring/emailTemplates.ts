@@ -182,6 +182,25 @@ We wish you all the best.
 {{company}}`,
   },
   {
+    key: 'reject-after-task',
+    name: 'Reject: after task',
+    icon: 'assignment_turned_in',
+    moveTo: APPLICATION_STAGE.REJECTED,
+    subject: 'Your task for {{role}} at {{company}}',
+    body: `Hi {{firstName}},
+
+Thank you for completing the task for the {{role}} role at {{company}}, and for the time and care you put into it.
+
+We've reviewed your work, and we've decided not to move forward this time. It was good to see how you approached it.
+
+We'll keep your details on file and will reach out if a role comes up that suits you better.
+
+Thanks again, and we wish you all the best.
+
+{{sender}}
+{{company}}`,
+  },
+  {
     key: 'reject-after-interview',
     name: 'Reject: after interview',
     icon: 'forum',
@@ -264,7 +283,9 @@ If you've already started, great. If anything is holding you up, just reply and 
 export const QUICK_ACTION_TEMPLATES = {
   rejectNotFit: 'starter:reject-not-fit',
   rejectNoTask: 'starter:reject-no-task',
+  rejectAfterTask: 'starter:reject-after-task',
   rejectAfterInterview: 'starter:reject-after-interview',
+  interview: 'starter:interview',
   sendTask: 'starter:send-task',
   deadlineExtended: 'starter:deadline-extended',
   taskCheckIn: 'starter:task-check-in',

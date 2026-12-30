@@ -33,6 +33,7 @@ import { BUDGET_TOOLS } from './budget';
 import type { TidyInput } from './daywork';
 import { logWork, tidyTasks, todayTasks } from './daywork';
 import { HIRING_TOOLS } from './hiring';
+import { HIRING_AGENT_TOOLS } from './hiringAgents';
 import { ONBOARDING_TOOLS } from './onboarding';
 import { PAGE_TOOLS } from './pages';
 import { PLAN_TOOLS } from './plans';
@@ -663,6 +664,7 @@ export const TOOLS: Tool[] = [
   ...PAGE_TOOLS,
   ...SCHEDULE_TOOLS,
   ...HIRING_TOOLS,
+  ...HIRING_AGENT_TOOLS,
   ...ONBOARDING_TOOLS,
   ...AGREEMENT_TOOLS,
   ...BUDGET_TOOLS,
