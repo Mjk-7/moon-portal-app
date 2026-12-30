@@ -1,10 +1,7 @@
 import type { JobApplication, JobOpening, User } from '@db/client';
 
-import {
-  APPLICATION_STAGE,
-  FORM_FIELD_TYPE,
-  type HIRING_EMAIL_STATUS,
-} from '@/models/hiring';
+import type { APPLICATION_STAGE } from '@/models/hiring';
+import { FORM_FIELD_TYPE, type HIRING_EMAIL_STATUS } from '@/models/hiring';
 
 import type { PillTone } from '../shared/AdminUI';
 
@@ -68,18 +65,6 @@ export const STAGE_META: Record<
     icon: 'block',
     color: '#f43f5e',
   },
-};
-
-/** When someone last moved into Final review, or null if they aren't there. */
-export const finalReviewSince = (
-  a: Pick<ApplicationRow, 'stage' | 'history'>,
-): string | null => {
-  if (a.stage !== APPLICATION_STAGE.FINAL_REVIEW) return null;
-  const moves = (a.history ?? []).filter(
-    (e) =>
-      e.type === 'STAGE_CHANGED' && e.to === APPLICATION_STAGE.FINAL_REVIEW,
-  );
-  return moves[moves.length - 1]?.at ?? null;
 };
 
 export const EMAIL_STATUS_META: Record<

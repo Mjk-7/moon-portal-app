@@ -1,8 +1,10 @@
+import { finalStepOf, isFinalStep } from '@/lib/hiring/finalReview';
 import { sanitizeTags } from '@/lib/hiring/pool';
 import {
   extendTaskDeadline,
   isStage,
   moveApplication,
+  moveFinalStep,
   requireApplicationPermission,
 } from '@/lib/hiring/server';
 import { db } from '@/lib/mongodb/db-client';
@@ -28,7 +30,8 @@ export async function GET(_request: Request, { params }: Params) {
 /**
  * Changes the stage, HR's notes or the talent pool tags, or gives the
  * candidate more time for their task:
- * `{ stage?, notes?, tags?, extendTask?: { dueAt? | days? } }`.
+ * `finalStep` is their section of Final review, once they're in it:
+ * `{ stage?, finalStep?, notes?, tags?, extendTask?: { dueAt? | days? } }`.
  */
 export async function PATCH(request: Request, { params }: Params) {
   const { response, application, user } = await requireApplicationPermission(
@@ -41,6 +44,13 @@ export async function PATCH(request: Request, { params }: Params) {
   const body = await request.json().catch(() => ({}));
   if ('stage' in body && !isStage(body.stage))
     return fail(400, 'Unknown stage.');
+  if ('finalStep' in body) {
+    if (!isFinalStep(body.finalStep))
+      return fail(400, 'Unknown section of Final review.');
+    const stage = isStage(body.stage) ? body.stage : application.stage;
+    if (!finalStepOf({ stage }))
+      return fail(400, 'Move them to Final review first.');
+  }
 
   let updated = application;
   if ('notes' in body) {
@@ -73,6 +83,8 @@ export async function PATCH(request: Request, { params }: Params) {
   }
   if (isStage(body.stage))
     updated = await moveApplication(updated, body.stage, user.id);
+  if (isFinalStep(body.finalStep))
+    updated = await moveFinalStep(updated, body.finalStep, user.id);
 
   return ok({ application: updated });
 }

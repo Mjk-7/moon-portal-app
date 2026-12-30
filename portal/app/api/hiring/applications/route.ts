@@ -1,8 +1,10 @@
 import type { NextRequest } from 'next/server';
 
+import { isFinalStep } from '@/lib/hiring/finalReview';
 import {
   isStage,
   moveApplication,
+  moveFinalStep,
   requireOpeningPermission,
 } from '@/lib/hiring/server';
 import { db } from '@/lib/mongodb/db-client';
@@ -12,7 +14,7 @@ import {
   ok,
   requireCompanyPermission,
 } from '@/lib/workspace/server';
-import type { JobApplication } from '@/models/hiring';
+import { APPLICATION_STAGE, type JobApplication } from '@/models/hiring';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,12 +39,21 @@ export async function GET(request: NextRequest) {
   return ok({ applications });
 }
 
-/** Moves many applications to one stage: `{ ids: string[], stage }`. */
+/**
+ * Moves many applications to one stage: `{ ids: string[], stage, finalStep? }`.
+ * `finalStep` is the section of Final review, for that stage only.
+ */
 export async function PATCH(request: Request) {
   const body = await request.json().catch(() => ({}));
   const ids = asStringArray(body.ids).slice(0, MAX_BULK);
   if (!ids.length) return fail(400, 'Choose at least one applicant.');
   if (!isStage(body.stage)) return fail(400, 'Unknown stage.');
+  const finalStep = body.finalStep ?? null;
+  if (
+    finalStep !== null &&
+    (!isFinalStep(finalStep) || body.stage !== APPLICATION_STAGE.FINAL_REVIEW)
+  )
+    return fail(400, 'Unknown section of Final review.');
 
   const applications: JobApplication[] = await db.jobApplication.findMany({
     where: { id: { in: ids } },
@@ -63,7 +74,10 @@ export async function PATCH(request: Request) {
   }
 
   const updated = await Promise.all(
-    applications.map((a) => moveApplication(a, body.stage, userId)),
+    applications.map(async (a) => {
+      const moved = await moveApplication(a, body.stage, userId);
+      return finalStep ? moveFinalStep(moved, finalStep, userId) : moved;
+    }),
   );
   return ok({ applications: updated, count: updated.length });
 }

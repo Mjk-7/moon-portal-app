@@ -62,6 +62,8 @@ tab, so anything you change shows up there.
   TASK_REVIEW, INTERVIEW, FINAL_REVIEW, OFFER, HIRED, REJECTED. Candidates
   move to TASK_REVIEW by themselves when they send their task back. Move
   them to FINAL_REVIEW once interviewed, while the team decides on an offer.
+  FINAL_REVIEW has sections, set with finalStep: HR (HR to review, where
+  everyone starts), CEO (CEO to decide) and HOLD (On hold).
 - `add_applicant_note` keeps your summary or the user's call notes with the
   applicant. Notes are private to the hiring team.
 

@@ -5,11 +5,18 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
+import {
+  FINAL_STEPS,
+  finalStepMeta,
+  finalStepOf,
+  finalStepSince,
+} from '@/lib/hiring/finalReview';
 import { answerText, APPLICATION_STAGES } from '@/lib/hiring/forms';
 import { TASK_SETS, type TaskSet, taskSetOf } from '@/lib/hiring/taskSets';
 import { cn } from '@/lib/utils';
 import {
   APPLICATION_STAGE,
+  type FinalStep,
   FORM_FIELD_TYPE,
   JOB_OPENING_STATUS,
 } from '@/models/hiring';
@@ -55,8 +62,8 @@ import { HiringInterviews } from './HiringInterviews';
 import {
   type ApplicationRow,
   type ComposeOpening,
+  daysSince,
   EMAIL_STATUS_META,
-  finalReviewSince,
   type HiringSectionProps,
   OPENING_STATUS_META,
   type OpeningRow,
@@ -262,6 +269,12 @@ const OpeningCard = ({
   );
 };
 
+/** "Since today", "4 days here". */
+const daysHere = (value: string | null) => {
+  const days = daysSince(value);
+  return days === 'today' ? 'Since today' : `${days} here`;
+};
+
 const ApplicantCard = ({
   application,
   selected,
@@ -308,10 +321,10 @@ const ApplicantCard = ({
         {timeAgo(application.submittedAt)}
         {application.lastEmail && <EmailMark email={application.lastEmail} />}
       </p>
-      {finalReviewSince(application) && (
+      {finalStepSince(application) && (
         <span className="mr-1.5 mt-1.5 inline-flex items-center gap-1 rounded-md bg-fuchsia-500/10 px-1.5 py-0.5 text-[10px] text-fuchsia-300">
           <Icon name="hourglass_top" className="text-[12px]" />
-          Moved here {timeAgo(finalReviewSince(application))}
+          {daysHere(finalStepSince(application))}
         </span>
       )}
       {application.taskSubmission ? (
@@ -334,6 +347,32 @@ const ApplicantCard = ({
       ) : null}
     </button>
   </div>
+);
+
+/** The name and count of one section inside a board column. */
+const SectionHeading = ({
+  label,
+  icon,
+  hint,
+  color,
+  count,
+}: {
+  label: string;
+  icon: string;
+  hint: string;
+  color: string;
+  count: number;
+}) => (
+  <p
+    title={hint}
+    className="flex items-center gap-1.5 px-1 pt-1 text-[10px] font-medium uppercase tracking-wide text-neutral-500"
+  >
+    <span style={{ color }}>
+      <Icon name={icon} className="text-[13px]" />
+    </span>
+    <span className="flex-1">{label}</span>
+    {count}
+  </p>
 );
 
 /** A small mark for the latest email, red when it didn't arrive. */
@@ -399,9 +438,12 @@ export const AdminHiring = ({
   const [stageFilter, setStageFilter] = useState<StageFilter>('ALL');
   /** In the list's Task stage: one of its sets, or all of them. */
   const [taskSet, setTaskSet] = useState<'ALL' | TaskSet>('ALL');
+  /** In the list's Final review stage: one of its sections, or all. */
+  const [finalStep, setFinalStep] = useState<'ALL' | FinalStep>('ALL');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [bulkStage, setBulkStage] = useState<APPLICATION_STAGE | ''>('');
+  /** A stage, or `FINAL_REVIEW:<section>` for a section of that stage. */
+  const [bulkStage, setBulkStage] = useState('');
   const [busy, setBusy] = useState(false);
 
   const [editorOpen, setEditorOpen] = useState(false);
@@ -700,26 +742,43 @@ export const AdminHiring = ({
     loadOpenings(true);
   };
 
-  const moveMany = async (ids: string[], stage: APPLICATION_STAGE) => {
-    const toMove = ids.filter(
-      (id) => applications.find((a) => a.id === id)?.stage !== stage,
-    );
+  const moveMany = async (
+    ids: string[],
+    stage: APPLICATION_STAGE,
+    /** The section of Final review to put them in. */
+    step?: FinalStep,
+  ) => {
+    const toMove = ids.filter((id) => {
+      const a = applications.find((row) => row.id === id);
+      return !a || a.stage !== stage || (!!step && finalStepOf(a) !== step);
+    });
     if (!toMove.length) return;
+    const label = step ? finalStepMeta(step).label : STAGE_META[stage].label;
     // Show the move straight away; the server's answer replaces it.
     setApplications((rows) =>
-      rows.map((a) => (toMove.includes(a.id) ? { ...a, stage } : a)),
+      rows.map((a) =>
+        toMove.includes(a.id)
+          ? {
+              ...a,
+              stage,
+              finalStep: step ?? null,
+              finalStepAt: step ? new Date().toISOString() : null,
+            }
+          : a,
+      ),
     );
     setBusy(true);
     try {
       const res = await PortalSdk.patchData('/api/hiring/applications', {
         ids: toMove,
         stage,
+        ...(step && { finalStep: step }),
       });
       replaceApplications(res.data.applications);
       toast.success(
         toMove.length === 1
-          ? `Moved to ${STAGE_META[stage].label}`
-          : `Moved ${toMove.length} applicants to ${STAGE_META[stage].label}`,
+          ? `Moved to ${label}`
+          : `Moved ${toMove.length} applicants to ${label}`,
       );
       setSelected(new Set());
       setBulkStage('');
@@ -796,7 +855,9 @@ export const AdminHiring = ({
   const visible =
     stageFilter === APPLICATION_STAGE.TASK && taskSet !== 'ALL'
       ? inStage.filter((a) => taskSetOf(a, opening?.task) === taskSet)
-      : inStage;
+      : stageFilter === APPLICATION_STAGE.FINAL_REVIEW && finalStep !== 'ALL'
+        ? inStage.filter((a) => finalStepOf(a) === finalStep)
+        : inStage;
 
   const stageCounts = useMemo(() => {
     const counts = Object.fromEntries(
@@ -1244,26 +1305,39 @@ export const AdminHiring = ({
                 <NativeSelect
                   aria-label="Move selected to"
                   value={bulkStage}
-                  onChange={(e) =>
-                    setBulkStage(e.target.value as APPLICATION_STAGE)
-                  }
+                  onChange={(e) => setBulkStage(e.target.value)}
                   className="h-8 w-44 text-xs"
                 >
                   <option value="">Move to…</option>
-                  {APPLICATION_STAGES.map((s) => (
-                    <option key={s} value={s}>
-                      {STAGE_META[s].label}
-                    </option>
-                  ))}
+                  {APPLICATION_STAGES.map((s) =>
+                    s === APPLICATION_STAGE.FINAL_REVIEW ? (
+                      <optgroup key={s} label={STAGE_META[s].label}>
+                        {FINAL_STEPS.map((step) => (
+                          <option key={step.value} value={`${s}:${step.value}`}>
+                            {step.label}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ) : (
+                      <option key={s} value={s}>
+                        {STAGE_META[s].label}
+                      </option>
+                    ),
+                  )}
                 </NativeSelect>
                 <AdminButton
                   size="sm"
                   tone="primary"
                   disabled={!bulkStage}
                   loading={busy}
-                  onClick={() =>
-                    bulkStage && moveMany(Array.from(selected), bulkStage)
-                  }
+                  onClick={() => {
+                    const [stage, step] = bulkStage.split(':');
+                    moveMany(
+                      Array.from(selected),
+                      stage as APPLICATION_STAGE,
+                      step as FinalStep | undefined,
+                    );
+                  }}
                 >
                   Move
                 </AdminButton>
@@ -1381,19 +1455,10 @@ export const AdminHiring = ({
                                   key={set.value}
                                   className="flex flex-col gap-2"
                                 >
-                                  <p
-                                    title={set.hint}
-                                    className="flex items-center gap-1.5 px-1 pt-1 text-[10px] font-medium uppercase tracking-wide text-neutral-500"
-                                  >
-                                    <span style={{ color: set.color }}>
-                                      <Icon
-                                        name={set.icon}
-                                        className="text-[13px]"
-                                      />
-                                    </span>
-                                    <span className="flex-1">{set.label}</span>
-                                    {inSet.length}
-                                  </p>
+                                  <SectionHeading
+                                    {...set}
+                                    count={inSet.length}
+                                  />
                                   {inSet.map((a) => (
                                     <ApplicantCard
                                       key={a.id}
@@ -1407,16 +1472,58 @@ export const AdminHiring = ({
                                 </div>
                               );
                             })
-                          : rows.map((a) => (
-                              <ApplicantCard
-                                key={a.id}
-                                application={a}
-                                selected={selected.has(a.id)}
-                                canEdit={canEdit}
-                                onToggle={() => toggle(a.id)}
-                                onOpen={() => setDetailId(a.id)}
-                              />
-                            ))}
+                          : stage === APPLICATION_STAGE.FINAL_REVIEW
+                            ? FINAL_STEPS.map((step) => {
+                                const inStep = rows.filter(
+                                  (a) => finalStepOf(a) === step.value,
+                                );
+                                // Empty sections stay, to drop people into.
+                                return (
+                                  <div
+                                    key={step.value}
+                                    onDrop={(e) => {
+                                      e.preventDefault();
+                                      e.stopPropagation();
+                                      const id =
+                                        e.dataTransfer.getData('text/plain');
+                                      if (!id || !canEdit) return;
+                                      moveMany(
+                                        selected.has(id)
+                                          ? Array.from(selected)
+                                          : [id],
+                                        stage,
+                                        step.value,
+                                      );
+                                    }}
+                                    className="flex min-h-[64px] flex-col gap-2"
+                                  >
+                                    <SectionHeading
+                                      {...step}
+                                      count={inStep.length}
+                                    />
+                                    {inStep.map((a) => (
+                                      <ApplicantCard
+                                        key={a.id}
+                                        application={a}
+                                        selected={selected.has(a.id)}
+                                        canEdit={canEdit}
+                                        onToggle={() => toggle(a.id)}
+                                        onOpen={() => setDetailId(a.id)}
+                                      />
+                                    ))}
+                                  </div>
+                                );
+                              })
+                            : rows.map((a) => (
+                                <ApplicantCard
+                                  key={a.id}
+                                  application={a}
+                                  selected={selected.has(a.id)}
+                                  canEdit={canEdit}
+                                  onToggle={() => toggle(a.id)}
+                                  onOpen={() => setDetailId(a.id)}
+                                />
+                              ))}
                       </div>
                     </div>
                   );
@@ -1454,6 +1561,28 @@ export const AdminHiring = ({
                           label: t.label,
                           icon: t.icon,
                           count: taskSetCounts[t.value],
+                        })),
+                      ]}
+                    />
+                  )}
+                  {stageFilter === APPLICATION_STAGE.FINAL_REVIEW && (
+                    <Segmented
+                      value={finalStep}
+                      onChange={setFinalStep}
+                      className="mt-2 max-w-full overflow-x-auto"
+                      options={[
+                        {
+                          value: 'ALL',
+                          label: 'Everyone',
+                          count: stageCounts.FINAL_REVIEW,
+                        },
+                        ...FINAL_STEPS.map((step) => ({
+                          value: step.value,
+                          label: step.label,
+                          icon: step.icon,
+                          count: searched.filter(
+                            (a) => finalStepOf(a) === step.value,
+                          ).length,
                         })),
                       ]}
                     />
@@ -1499,6 +1628,7 @@ export const AdminHiring = ({
                     <tbody>
                       {visible.map((a) => {
                         const meta = STAGE_META[a.stage];
+                        const step = finalStepOf(a);
                         return (
                           <tr
                             key={a.id}
@@ -1530,6 +1660,11 @@ export const AdminHiring = ({
                             </td>
                             <td className="px-3 py-2.5">
                               <Pill tone={meta.tone}>{meta.label}</Pill>
+                              {step && (
+                                <p className="mt-1 text-[11px] text-neutral-400">
+                                  {finalStepMeta(step).label}
+                                </p>
+                              )}
                             </td>
                             {listFields.map((f) => (
                               <td

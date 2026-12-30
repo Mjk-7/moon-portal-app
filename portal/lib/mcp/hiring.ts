@@ -8,6 +8,12 @@ import {
   usesMeetingLink,
 } from '@/lib/hiring/emailTemplates';
 import {
+  FINAL_STEPS,
+  finalStepMeta,
+  finalStepOf,
+  isFinalStep,
+} from '@/lib/hiring/finalReview';
+import {
   answerText,
   APPLICATION_STAGES,
   EMPLOYMENT_TYPES,
@@ -30,6 +36,7 @@ import {
   hiringLeadProblem,
   isStage,
   moveApplication,
+  moveFinalStep,
   parseOpeningInput,
   statusTimestamps,
   taskLinkFor,
@@ -252,6 +259,14 @@ function answersView(
   return out;
 }
 
+/** The section of Final review they're in, for people in that stage. */
+const finalStepView = (a: JobApplication) => {
+  const step = finalStepOf(a);
+  return step
+    ? { finalStep: step, finalStepLabel: finalStepMeta(step).label }
+    : {};
+};
+
 const applicantSummary = (
   a: JobApplication,
   fields: FormField[],
@@ -262,6 +277,7 @@ const applicantSummary = (
   name: a.name,
   email: a.email,
   stage: a.stage,
+  ...finalStepView(a),
   url: links(context.origin).applicant(a),
   appliedAt: a.submittedAt,
   lastEmail: a.lastEmail
@@ -915,6 +931,7 @@ export const HIRING_TOOLS: Tool[] = [
         name: application.name,
         email: application.email,
         stage: application.stage,
+        ...finalStepView(application),
         url: links(context.origin).applicant(application),
         opening: opening
           ? {
@@ -969,12 +986,17 @@ export const HIRING_TOOLS: Tool[] = [
   {
     name: 'move_applicants',
     title: 'Move applicants to a stage',
-    description: `Moves applicants to a stage in the pipeline (${STAGES.join(' → ')}). This doesn't email them; use email_applicants for that, which can also move them.`,
+    description: `Moves applicants to a stage in the pipeline (${STAGES.join(' → ')}). This doesn't email them; use email_applicants for that, which can also move them. FINAL_REVIEW has sections, picked with finalStep: ${FINAL_STEPS.map((s) => `${s.value} (${s.label})`).join(', ')}. People start in ${FINAL_STEPS[0].value}.`,
     inputSchema: {
       type: 'object',
       properties: {
         applicationIds: { type: 'array', items: { type: 'string' } },
         stage: { type: 'string', enum: STAGES },
+        finalStep: {
+          type: 'string',
+          enum: FINAL_STEPS.map((s) => s.value),
+          description: 'Only with stage FINAL_REVIEW.',
+        },
       },
       required: ['applicationIds', 'stage'],
     },
@@ -983,16 +1005,35 @@ export const HIRING_TOOLS: Tool[] = [
     run: async (user, args) => {
       if (!isStage(args?.stage))
         throw new ToolError(`Stage is one of ${STAGES.join(', ')}.`);
+      const finalStep = args.finalStep ?? null;
+      if (
+        finalStep !== null &&
+        (!isFinalStep(finalStep) ||
+          args.stage !== APPLICATION_STAGE.FINAL_REVIEW)
+      )
+        throw new ToolError(
+          `finalStep goes with stage FINAL_REVIEW and is one of ${FINAL_STEPS.map((s) => s.value).join(', ')}.`,
+        );
       const applications = await findApplications(
         user,
         args?.applicationIds,
         'hiring:edit',
       );
       const moved = await Promise.all(
-        applications.map((a) => moveApplication(a, args.stage, user.id)),
+        applications.map(async (a) => {
+          const updated = await moveApplication(a, args.stage, user.id);
+          return finalStep
+            ? moveFinalStep(updated, finalStep, user.id)
+            : updated;
+        }),
       );
       return {
-        moved: moved.map((a) => ({ id: a.id, name: a.name, stage: a.stage })),
+        moved: moved.map((a) => ({
+          id: a.id,
+          name: a.name,
+          stage: a.stage,
+          ...finalStepView(a),
+        })),
       };
     },
   },

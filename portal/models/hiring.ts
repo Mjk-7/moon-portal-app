@@ -98,10 +98,14 @@ export type ApplicationAnswer =
   | string[]
   | ApplicationFile;
 
+/** Whose turn it is in Final review, see lib/hiring/finalReview. */
+export type FinalStep = 'HR' | 'CEO' | 'HOLD';
+
 export interface ApplicationEvent {
   type:
     | 'SUBMITTED'
     | 'STAGE_CHANGED'
+    | 'FINAL_STEP'
     | 'NOTE'
     | 'EMAIL'
     | 'TASK_SUBMITTED'
@@ -113,6 +117,8 @@ export interface ApplicationEvent {
   byUserId?: Nullable<string>;
   from?: Nullable<APPLICATION_STAGE>;
   to?: Nullable<APPLICATION_STAGE>;
+  /** FINAL_STEP only: the section of Final review they moved to. */
+  finalStep?: Nullable<FinalStep>;
   /** The note, or the subject of an email. */
   text?: Nullable<string>;
   /** EMAIL only: the HiringEmail record and the template it came from. */
@@ -299,6 +305,10 @@ export type JobApplication = Loose<
     email: string;
     answers: Record<string, ApplicationAnswer>;
     stage: APPLICATION_STAGE;
+    /** Their section of Final review; empty means the first. */
+    finalStep?: Nullable<FinalStep>;
+    /** When they were moved to `finalStep`. */
+    finalStepAt?: Nullable<string>;
     /** HR's private notes. */
     notes?: Nullable<string>;
     history: ApplicationEvent[];

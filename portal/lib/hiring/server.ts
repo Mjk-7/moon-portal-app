@@ -13,6 +13,7 @@ import {
 import type {
   ApplicationEvent,
   ApplicationFile,
+  FinalStep,
   JobApplication,
   JobFollowUps,
   JobOpening,
@@ -21,6 +22,7 @@ import { APPLICATION_STAGE, JOB_OPENING_STATUS } from '@/models/hiring';
 import { MEMBER_STATUS } from '@/models/workspace';
 
 import { APPLY_PAGES, youtubeId } from './applyPages';
+import { finalStepOf } from './finalReview';
 import {
   ALLOWED_FILE_TYPES,
   MAX_DESCRIPTION_LENGTH,
@@ -439,6 +441,43 @@ export async function moveApplication(
       : {};
   return db.jobApplication.update({
     where: { id: application.id },
-    data: { stage, ...hiredTag, updatedAt: at, history: { push: event } },
+    data: {
+      stage,
+      // Everyone starts Final review in its first section.
+      finalStep: null,
+      finalStepAt: null,
+      ...hiredTag,
+      updatedAt: at,
+      history: { push: event },
+    },
+  });
+}
+
+/**
+ * Moves someone in Final review to one of its sections and records who did.
+ * Outside that stage it changes nothing.
+ */
+export async function moveFinalStep(
+  application: JobApplication,
+  step: FinalStep,
+  byUserId: string | null,
+): Promise<JobApplication> {
+  const current = finalStepOf(application);
+  if (!current || current === step) return application;
+  const at = nowIso();
+  const event: ApplicationEvent = {
+    type: 'FINAL_STEP',
+    at,
+    byUserId,
+    finalStep: step,
+  };
+  return db.jobApplication.update({
+    where: { id: application.id },
+    data: {
+      finalStep: step,
+      finalStepAt: at,
+      updatedAt: at,
+      history: { push: event },
+    },
   });
 }
