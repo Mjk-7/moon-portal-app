@@ -19,6 +19,7 @@ import { applicationDueAt } from '@/lib/hiring/tasks';
 import { cn } from '@/lib/utils';
 import {
   APPLICATION_STAGE,
+  type ApplicationEvent,
   type ApplicationFile,
   type ApplicationTag,
   type FinalStep,
@@ -477,7 +478,8 @@ const EmailLog = ({
                     {email.subject}
                   </span>
                   <span className="block text-[11px] text-neutral-500">
-                    {nameOf(email.sentById)} · {timeAgo(email.sentAt)}
+                    {email.byClaude ? 'Claude' : nameOf(email.sentById)} ·{' '}
+                    {timeAgo(email.sentAt)}
                   </span>
                 </span>
                 <span title={email.error || status?.hint}>
@@ -674,6 +676,9 @@ export const ApplicantDetail = ({
     users.find((u) => u.id === id)?.name || 'A teammate';
   const stage = STAGE_META[application.stage];
   const finalStep = finalStepOf(application);
+  /** Whose change it was: Claude's when it decided on it, else the person's. */
+  const whoOf = (event: ApplicationEvent) =>
+    event.byClaude ? 'Claude' : nameOf(event.byUserId);
 
   return (
     <AdminModal
@@ -1005,26 +1010,35 @@ export const ApplicantDetail = ({
                                   : 'bg-white/30',
                   )}
                 />
-                <span className="flex-1">
+                <span
+                  className="flex-1"
+                  title={
+                    event.byClaude
+                      ? `Claude’s own decision, working for ${nameOf(event.byUserId)}`
+                      : undefined
+                  }
+                >
                   {event.type === 'SUBMITTED'
                     ? event.byUserId
                       ? `Applied, imported by ${nameOf(event.byUserId)}${event.text ? ` from ${event.text}` : ''}`
                       : 'Applied'
                     : event.type === 'STAGE_CHANGED' && event.to
-                      ? `${event.byUserId ? `${nameOf(event.byUserId)} moved them` : 'Moved'} to ${STAGE_META[event.to]?.label ?? event.to}`
+                      ? `${event.byUserId ? `${whoOf(event)} moved them` : 'Moved'} to ${STAGE_META[event.to]?.label ?? event.to}`
                       : event.type === 'FINAL_STEP' && event.finalStep
-                        ? `${event.byUserId ? `${nameOf(event.byUserId)} moved them` : 'Moved'} to ${finalStepMeta(event.finalStep).label}`
+                        ? `${event.byUserId ? `${whoOf(event)} moved them` : 'Moved'} to ${finalStepMeta(event.finalStep).label}`
                         : event.type === 'EMAIL'
-                          ? `${nameOf(event.byUserId)} emailed “${event.text}”`
+                          ? `${whoOf(event)} emailed “${event.text}”`
                           : event.type === 'TASK_OPENED'
                             ? 'Opened their task link'
                             : event.type === 'TASK_SUBMITTED'
                               ? event.text || 'Sent their task'
                               : event.type === 'TASK_EXTENDED'
-                                ? `${nameOf(event.byUserId)}: ${event.text}`
+                                ? `${whoOf(event)}: ${event.text}`
                                 : event.type === 'SCORECARD' ||
-                                    event.type === 'ONBOARDED'
-                                  ? `${nameOf(event.byUserId)} ${(event.text ?? '').replace(/^./, (c) => c.toLowerCase())}`
+                                    event.type === 'ONBOARDED' ||
+                                    event.type === 'TAGS' ||
+                                    (event.type === 'NOTE' && event.byUserId)
+                                  ? `${whoOf(event)} ${(event.text ?? '').replace(/^./, (c) => c.toLowerCase())}`
                                   : event.text}
                 </span>
                 <span className="text-neutral-600">{timeAgo(event.at)}</span>

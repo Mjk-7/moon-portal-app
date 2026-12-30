@@ -20,6 +20,7 @@ import {
   type FormField,
   JOB_OPENING_STATUS,
   type JobTask,
+  type OpeningEvent,
   type TaskDeliverable,
 } from '@/models/hiring';
 import { PortalSdk } from '@/utils/services/PortalSdk';
@@ -45,9 +46,15 @@ import {
   type OpeningRow,
   QUESTION_PRESETS,
   taskPreviewUrl,
+  timeAgo,
 } from './hiringMeta';
 
-export type OpeningEditorSection = 'details' | 'form' | 'task' | 'links';
+export type OpeningEditorSection =
+  | 'details'
+  | 'form'
+  | 'task'
+  | 'links'
+  | 'history';
 
 /** One link with copy and open buttons. */
 const LinkRow = ({
@@ -720,6 +727,75 @@ const TaskEditor = ({
   );
 };
 
+const OPENING_EVENT_ICON: Record<OpeningEvent['type'], string> = {
+  CREATED: 'add_circle',
+  EDITED: 'edit',
+  STATUS: 'published_with_changes',
+  LEAD: 'person',
+};
+
+/** Who changed the opening, and what, newest first. */
+const OpeningHistory = ({
+  opening,
+  users,
+}: {
+  opening: OpeningRow;
+  users: User[];
+}) => {
+  const nameOf = (id?: string | null) =>
+    users.find((u) => u.id === id)?.name || 'A teammate';
+  const events = [...(opening.history ?? [])].reverse();
+
+  const sentence = (event: OpeningEvent) => {
+    const who = event.byClaude ? 'Claude' : nameOf(event.byUserId);
+    if (event.type === 'CREATED') return `${who} created the opening`;
+    if (event.type === 'EDITED') return `${who} edited the ${event.text}`;
+    if (event.type === 'LEAD') {
+      if (!event.to)
+        return `${who} removed ${nameOf(event.from)} as hiring lead`;
+      return `${who} made ${nameOf(event.to)} the hiring lead${event.from ? `, instead of ${nameOf(event.from)}` : ''}`;
+    }
+    const verb = {
+      OPEN: event.from === JOB_OPENING_STATUS.DRAFT ? 'opened' : 'reopened',
+      CLOSED: 'closed',
+      ARCHIVED: 'archived',
+    }[event.to ?? ''];
+    return verb ? `${who} ${verb} it` : `${who} moved it back to draft`;
+  };
+
+  return (
+    <div className="flex flex-col gap-3">
+      {events.length ? (
+        <ol className="flex flex-col gap-3">
+          {events.map((event, i) => (
+            <li
+              key={`${event.at}-${i}`}
+              className="flex items-start gap-3 text-sm text-neutral-300"
+            >
+              <Icon
+                name={OPENING_EVENT_ICON[event.type]}
+                className="mt-0.5 text-[16px] text-neutral-500"
+              />
+              <span className="min-w-0 flex-1">{sentence(event)}</span>
+              <span
+                className="shrink-0 text-xs text-neutral-500"
+                title={new Date(event.at).toLocaleString()}
+              >
+                {timeAgo(event.at)}
+              </span>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="text-sm text-neutral-400">
+          No changes recorded yet. The next change to this opening will show
+          here, with who made it.
+        </p>
+      )}
+    </div>
+  );
+};
+
 type LeadOption = { id: string; name: string };
 
 export const OpeningEditor = ({
@@ -934,7 +1010,14 @@ export const OpeningEditor = ({
             },
             { value: 'task', label: 'Task', icon: 'assignment' },
             ...(opening
-              ? [{ value: 'links' as const, label: 'Links', icon: 'link' }]
+              ? [
+                  { value: 'links' as const, label: 'Links', icon: 'link' },
+                  {
+                    value: 'history' as const,
+                    label: 'History',
+                    icon: 'history',
+                  },
+                ]
               : []),
           ]}
         />
@@ -1135,6 +1218,8 @@ export const OpeningEditor = ({
           </div>
         ) : section === 'links' && opening ? (
           <OpeningLinks opening={opening} />
+        ) : section === 'history' && opening ? (
+          <OpeningHistory opening={opening} users={users} />
         ) : (
           <div className="flex flex-col gap-4">
             <TaskEditor

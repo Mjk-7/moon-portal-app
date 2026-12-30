@@ -67,6 +67,17 @@ tab, so anything you change shows up there.
 - `add_applicant_note` keeps your summary or the user's call notes with the
   applicant. Notes are private to the hiring team.
 
+## Whose decision it was
+
+Moving, emailing and adding notes take `decidedBy`, and the candidate's
+history shows that name:
+
+- `PERSON`: the user told you what to do ("move Asha to Interview").
+- `CLAUDE`: it came out of your own review, such as screening, a task review
+  or an interview, even when the user then said yes to your list.
+
+It only sets the name shown. It never replaces asking the user first.
+
 ## Emailing applicants
 
 Emails can't be unsent, so always:

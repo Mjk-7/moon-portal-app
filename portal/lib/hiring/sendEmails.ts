@@ -77,6 +77,8 @@ export interface HiringSend {
    * company member's user id.
    */
   meetingLinkFrom: string | null;
+  /** Claude decided on this send itself, see ApplicationEvent. */
+  byClaude?: boolean;
 }
 
 const MEETING_LINK_FROM = /^(lead|sender|[A-Za-z0-9_-]{1,64})$/;
@@ -419,6 +421,7 @@ export async function deliverHiringEmails(
             resendId: results[i].id ?? null,
             error: results[i].error ?? null,
             sentById: sender.id,
+            ...(send.byClaude && { byClaude: true }),
             sentAt,
             events: [],
             createdAt: sentAt,
@@ -436,6 +439,7 @@ export async function deliverHiringEmails(
           type: 'EMAIL',
           at: sentAt,
           byUserId: sender.id,
+          ...(send.byClaude && { byClaude: true }),
           text: record.subject,
           emailId: record.id,
           templateId: send.templateId,
@@ -460,7 +464,7 @@ export async function deliverHiringEmails(
           },
         });
         return send.moveTo
-          ? moveApplication(emailed, send.moveTo, sender.id)
+          ? moveApplication(emailed, send.moveTo, sender.id, send.byClaude)
           : emailed;
       }),
     );

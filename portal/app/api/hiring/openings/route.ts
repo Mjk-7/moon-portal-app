@@ -111,6 +111,7 @@ export async function POST(request: Request) {
       hiringLeadId: data.hiringLeadId ?? null,
       replyToLead: data.replyToLead ?? true,
       createdById: user.id,
+      history: [{ type: 'CREATED', at: now, byUserId: user.id }],
       publishedAt: null,
       closedAt: null,
       ...statusTimestamps(data.status),

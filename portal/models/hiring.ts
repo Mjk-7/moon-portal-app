@@ -112,9 +112,15 @@ export interface ApplicationEvent {
     | 'TASK_EXTENDED'
     | 'SCORECARD'
     | 'ONBOARDED'
-    | 'TASK_OPENED';
+    | 'TASK_OPENED'
+    | 'TAGS';
   at: string;
   byUserId?: Nullable<string>;
+  /**
+   * True when Claude decided this from its own review, working for
+   * `byUserId`. What a person did or told Claude to do is theirs.
+   */
+  byClaude?: Nullable<boolean>;
   from?: Nullable<APPLICATION_STAGE>;
   to?: Nullable<APPLICATION_STAGE>;
   /** FINAL_STEP only: the section of Final review they moved to. */
@@ -124,6 +130,20 @@ export interface ApplicationEvent {
   /** EMAIL only: the HiringEmail record and the template it came from. */
   emailId?: Nullable<string>;
   templateId?: Nullable<string>;
+}
+
+/** One change to a job opening, for its history. */
+export interface OpeningEvent {
+  type: 'CREATED' | 'EDITED' | 'STATUS' | 'LEAD';
+  at: string;
+  byUserId: string;
+  /** As on ApplicationEvent. */
+  byClaude?: Nullable<boolean>;
+  /** STATUS: the statuses. LEAD: the user ids, null for nobody. */
+  from?: Nullable<string>;
+  to?: Nullable<string>;
+  /** EDITED: what changed, e.g. "title and form". */
+  text?: Nullable<string>;
 }
 
 /**
@@ -291,6 +311,8 @@ export type JobOpening = Loose<
     /** Emails the portal sends on its own about the task, see JobFollowUps. */
     followUps?: Nullable<JobFollowUps>;
     createdById: string;
+    /** Who changed what, oldest first. Openings from before this have none. */
+    history?: Nullable<OpeningEvent[]>;
     publishedAt?: Nullable<DateValue>;
     closedAt?: Nullable<DateValue>;
   }
@@ -385,6 +407,8 @@ export type HiringEmail = Loose<
     resendId?: Nullable<string>;
     error?: Nullable<string>;
     sentById: string;
+    /** True when Claude decided to send it, see ApplicationEvent. */
+    byClaude?: Nullable<boolean>;
     sentAt: DateValue;
     events?: Array<{ type: string; at: string }>;
   }

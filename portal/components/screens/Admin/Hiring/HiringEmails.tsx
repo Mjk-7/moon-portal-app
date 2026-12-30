@@ -578,7 +578,8 @@ const SentMail = ({
                       </span>
                       <span className="block truncate text-[11px] text-neutral-500">
                         {titleOf.get(email.openingId) ?? 'An opening'} ·{' '}
-                        {nameOf(email.sentById)} · {timeAgo(email.sentAt)}
+                        {email.byClaude ? 'Claude' : nameOf(email.sentById)} ·{' '}
+                        {timeAgo(email.sentAt)}
                       </span>
                     </span>
                     <span title={email.error || status?.hint}>

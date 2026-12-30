@@ -1,4 +1,5 @@
 import { finalStepOf, isFinalStep } from '@/lib/hiring/finalReview';
+import { notesEvent, tagsEvent } from '@/lib/hiring/history';
 import { sanitizeTags } from '@/lib/hiring/pool';
 import {
   extendTaskDeadline,
@@ -56,15 +57,26 @@ export async function PATCH(request: Request, { params }: Params) {
   if ('notes' in body) {
     const notes =
       typeof body.notes === 'string' ? body.notes.slice(0, MAX_NOTES) : '';
+    const event = notesEvent(application.notes, notes, { userId: user.id });
     updated = await db.jobApplication.update({
       where: { id: application.id },
-      data: { notes: notes || null, updatedAt: nowIso() },
+      data: {
+        notes: notes || null,
+        updatedAt: nowIso(),
+        ...(event && { history: { push: event } }),
+      },
     });
   }
   if ('tags' in body) {
+    const tags = sanitizeTags(body.tags);
+    const event = tagsEvent(application.tags ?? [], tags, { userId: user.id });
     updated = await db.jobApplication.update({
       where: { id: application.id },
-      data: { tags: sanitizeTags(body.tags), updatedAt: nowIso() },
+      data: {
+        tags,
+        updatedAt: nowIso(),
+        ...(event && { history: { push: event } }),
+      },
     });
   }
   if (body.extendTask && typeof body.extendTask === 'object') {

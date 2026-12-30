@@ -18,6 +18,12 @@ import {
   APPLICATION_STAGES,
   EMPLOYMENT_TYPES,
 } from '@/lib/hiring/forms';
+import {
+  type Actor,
+  actorFields,
+  openingEvents,
+  pushEvents,
+} from '@/lib/hiring/history';
 import { importApplications } from '@/lib/hiring/importApplications';
 import { MAX_IMPORT_ROWS } from '@/lib/hiring/importRows';
 import {
@@ -546,6 +552,22 @@ async function findTemplate(companyId: string, ref: string) {
 
 /* ---------------------------------- tools --------------------------------- */
 
+/** Whose decision a change was, which the history shows. */
+const decidedBy = {
+  type: 'string',
+  enum: ['PERSON', 'CLAUDE'],
+  description:
+    "Whose decision this is; the history shows that name. PERSON when the person told you to do it to these people. CLAUDE when who it applies to came out of your own review (screening, a task review, an interview), even if they then said yes to your list. This changes only the name shown: still get the person's OK wherever you would otherwise.",
+};
+
+const claudeDecided = (args: Record<string, any> | undefined) =>
+  args?.decidedBy === 'CLAUDE';
+
+const actorOf = (
+  user: SessionUser,
+  args: Record<string, any> | undefined,
+): Actor => ({ userId: user.id, byClaude: claudeDecided(args) });
+
 export const HIRING_TOOLS: Tool[] = [
   {
     name: 'list_job_openings',
@@ -706,6 +728,7 @@ export const HIRING_TOOLS: Tool[] = [
           hiringLeadId: data.hiringLeadId ?? null,
           replyToLead: data.replyToLead ?? true,
           createdById: user.id,
+          history: [{ type: 'CREATED', at: now, byUserId: user.id }],
           publishedAt: null,
           closedAt: null,
           ...statusTimestamps(data.status),
@@ -741,6 +764,7 @@ export const HIRING_TOOLS: Tool[] = [
         openingId: { type: 'string' },
         ...openingProperties,
         status: { type: 'string', enum: EDITABLE_STATUSES },
+        decidedBy,
       },
       required: ['openingId'],
     },
@@ -795,6 +819,7 @@ export const HIRING_TOOLS: Tool[] = [
         data: {
           ...data,
           ...(statusChanged && statusTimestamps(data.status, opening)),
+          ...pushEvents(openingEvents(opening, data, actorOf(user, args))),
           updatedAt: nowIso(),
         },
       });
@@ -968,7 +993,7 @@ export const HIRING_TOOLS: Tool[] = [
         history: (application.history ?? []).map((e) => ({
           type: e.type,
           at: e.at,
-          by: nameOf(e.byUserId),
+          by: e.byClaude ? 'Claude' : nameOf(e.byUserId),
           ...(e.to ? { to: e.to } : {}),
           ...(e.text ? { text: e.text } : {}),
         })),
@@ -977,7 +1002,7 @@ export const HIRING_TOOLS: Tool[] = [
           subject: e.subject,
           status: e.status,
           sentAt: e.sentAt,
-          sentBy: nameOf(e.sentById),
+          sentBy: e.byClaude ? 'Claude' : nameOf(e.sentById),
           ...(e.error ? { error: e.error } : {}),
         })),
       };
@@ -997,8 +1022,9 @@ export const HIRING_TOOLS: Tool[] = [
           enum: FINAL_STEPS.map((s) => s.value),
           description: 'Only with stage FINAL_REVIEW.',
         },
+        decidedBy,
       },
-      required: ['applicationIds', 'stage'],
+      required: ['applicationIds', 'stage', 'decidedBy'],
     },
     annotations: { readOnlyHint: false, destructiveHint: false },
     visible: canHire,
@@ -1021,9 +1047,14 @@ export const HIRING_TOOLS: Tool[] = [
       );
       const moved = await Promise.all(
         applications.map(async (a) => {
-          const updated = await moveApplication(a, args.stage, user.id);
+          const updated = await moveApplication(
+            a,
+            args.stage,
+            user.id,
+            claudeDecided(args),
+          );
           return finalStep
-            ? moveFinalStep(updated, finalStep, user.id)
+            ? moveFinalStep(updated, finalStep, user.id, claudeDecided(args))
             : updated;
         }),
       );
@@ -1047,8 +1078,13 @@ export const HIRING_TOOLS: Tool[] = [
       properties: {
         applicationId: { type: 'string' },
         note: { type: 'string' },
+        decidedBy: {
+          ...decidedBy,
+          description:
+            'CLAUDE when the note is your own review (screening, a task, an interview); PERSON when it is what the person told you to write. Shown in the history.',
+        },
       },
-      required: ['applicationId', 'note'],
+      required: ['applicationId', 'note', 'decidedBy'],
     },
     annotations: { readOnlyHint: false, destructiveHint: false },
     visible: canHire,
@@ -1069,7 +1105,7 @@ export const HIRING_TOOLS: Tool[] = [
       const event: ApplicationEvent = {
         type: 'NOTE',
         at,
-        byUserId: user.id,
+        ...actorFields(actorOf(user, args)),
         text: `Added a note: ${clip(note, 120)}`,
       };
       await db.jobApplication.update({
@@ -1259,8 +1295,9 @@ export const HIRING_TOOLS: Tool[] = [
           type: 'boolean',
           description: 'True to preview without sending.',
         },
+        decidedBy,
       },
-      required: ['applicationIds', 'dryRun'],
+      required: ['applicationIds', 'dryRun', 'decidedBy'],
     },
     annotations: {
       readOnlyHint: false,
@@ -1420,7 +1457,7 @@ export const HIRING_TOOLS: Tool[] = [
         const result = await deliverHiringEmails(
           { ...user, origin: context.origin },
           applications,
-          send,
+          { ...send, byClaude: claudeDecided(args) },
           {
             skipRecentMs: REPEAT_WINDOW_MS,
           },
@@ -1455,6 +1492,7 @@ export const HIRING_TOOLS: Tool[] = [
           type: 'number',
           description: 'Or: how many days to add. Use one of dueAt or days.',
         },
+        decidedBy,
       },
       required: ['applicationIds'],
     },
@@ -1481,6 +1519,7 @@ export const HIRING_TOOLS: Tool[] = [
             opening ?? { task: null },
             { dueAt: args?.dueAt, days: args?.days },
             user.id,
+            claudeDecided(args),
           );
           return {
             id: a.id,
@@ -1649,7 +1688,17 @@ export const HIRING_TOOLS: Tool[] = [
       const before = await leadName(opening.hiringLeadId);
       const updated: JobOpening = await db.jobOpening.update({
         where: { id: opening.id },
-        data: { hiringLeadId: leadId ?? null, updatedAt: nowIso() },
+        data: {
+          hiringLeadId: leadId ?? null,
+          updatedAt: nowIso(),
+          ...pushEvents(
+            openingEvents(
+              opening,
+              { hiringLeadId: leadId ?? null },
+              { userId: user.id },
+            ),
+          ),
+        },
       });
       return {
         opening: { id: updated.id, title: updated.title },

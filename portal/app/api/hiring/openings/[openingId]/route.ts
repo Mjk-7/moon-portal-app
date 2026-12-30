@@ -1,3 +1,4 @@
+import { openingEvents, pushEvents } from '@/lib/hiring/history';
 import {
   countByStage,
   emptyStageCounts,
@@ -29,11 +30,11 @@ export async function GET(_request: Request, { params }: Params) {
 }
 
 export async function PATCH(request: Request, { params }: Params) {
-  const { response, opening } = await requireOpeningPermission(
+  const { response, opening, user } = await requireOpeningPermission(
     params.openingId,
     'hiring:edit',
   );
-  if (response || !opening)
+  if (response || !opening || !user)
     return response ?? fail(401, 'Authentication required.');
 
   const body = await request.json().catch(() => ({}));
@@ -51,6 +52,7 @@ export async function PATCH(request: Request, { params }: Params) {
     data: {
       ...data,
       ...(statusChanged && statusTimestamps(data.status, opening)),
+      ...pushEvents(openingEvents(opening, data, { userId: user.id })),
       updatedAt: nowIso(),
     },
   });
@@ -62,11 +64,11 @@ export async function PATCH(request: Request, { params }: Params) {
 
 /** Archives the opening; its applications are kept. */
 export async function DELETE(_request: Request, { params }: Params) {
-  const { response, opening } = await requireOpeningPermission(
+  const { response, opening, user } = await requireOpeningPermission(
     params.openingId,
     'hiring:delete',
   );
-  if (response || !opening)
+  if (response || !opening || !user)
     return response ?? fail(401, 'Authentication required.');
 
   const updated = await db.jobOpening.update({
@@ -74,6 +76,13 @@ export async function DELETE(_request: Request, { params }: Params) {
     data: {
       status: JOB_OPENING_STATUS.ARCHIVED,
       closedAt: opening.closedAt ?? nowIso(),
+      ...pushEvents(
+        openingEvents(
+          opening,
+          { status: JOB_OPENING_STATUS.ARCHIVED },
+          { userId: user.id },
+        ),
+      ),
       updatedAt: nowIso(),
     },
   });
